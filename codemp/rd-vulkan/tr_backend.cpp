@@ -351,9 +351,9 @@ static void RB_SubmitDrawSurfs( drawSurf_t *drawSurfs, int numDrawSurfs, float o
 			if ( vk.refractionActive && vk.renderPassIndex != RENDER_PASS_REFRACTION && !backEnd.hasRefractionSurfaces )
 				backEnd.hasRefractionSurfaces = qtrue;
 
-			// skip refracted surfaces in main pass, 
-			// and non-refracted surfaces in refraction pass 
-			continue;	
+			// skip refracted surfaces in main pass,
+			// and non-refracted surfaces in refraction pass
+			continue;
 		}
 
 		// add the triangles for this surface
@@ -1192,8 +1192,8 @@ static void vk_postfx_pass(void)
 		return;
 
 	// skip non-world, skyportals and mirrors etc
-	if ( ( backEnd.refdef.rdflags & RDF_NOWORLDMODEL ) || 
-		 ( backEnd.refdef.rdflags & RDF_SKYBOXPORTAL ) || 
+	if ( ( backEnd.refdef.rdflags & RDF_NOWORLDMODEL ) ||
+		 ( backEnd.refdef.rdflags & RDF_SKYBOXPORTAL ) ||
 		 backEnd.viewParms.portalView != PV_NONE )
 		return;
 
@@ -1302,11 +1302,11 @@ const void	*RB_DrawSurfs( const void *data ) {
 	// refraction / distortion pass
 	if ( backEnd.hasRefractionSurfaces ) {
 		vk_end_render_pass();
-	
+
 		// extract/copy offscreen color attachment to make it usable as input
 		vk_refraction_extract();
 
-		backEnd.refractionFill = qtrue;	
+		backEnd.refractionFill = qtrue;
 		vk_begin_post_refraction_extract_render_pass();
 
 		RB_RenderDrawSurfList( cmd->drawSurfs, cmd->numDrawSurfs );

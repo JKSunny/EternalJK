@@ -73,7 +73,7 @@ void vk_create_shader_modules( void )
                 for ( l = 0; l < 3; l++ ) {
                     for ( m = 0; m < 2; m++ ) {
                         for ( n = 0; n < 2; n++ ) {
-                            for ( o = 0; o < 2; o++ ) 
+                            for ( o = 0; o < 2; o++ )
                             {
                                 const char *s = va( "%s texture %s%s%s%s%s%s vertex module", vbo[i], pbr[j], light[k], tx[l], cl[m], env[n], fog[o] );
                                 VK_SET_OBJECT_NAME( vk.shaders.vert.gen[i][j][k][l][m][n][o], s, VK_DEBUG_REPORT_OBJECT_TYPE_SHADER_MODULE_EXT );

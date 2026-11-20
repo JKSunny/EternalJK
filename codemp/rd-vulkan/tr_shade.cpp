@@ -117,7 +117,7 @@ void RB_EndSurface( void ) {
 		// world
 		if( !( backEnd.refdef.rdflags & RDF_SKYBOXPORTAL ) ) {
 			// don't process these tris at all
-			if( tess.shader->optimalStageIteratorFunc == RB_StageIteratorSky )	
+			if( tess.shader->optimalStageIteratorFunc == RB_StageIteratorSky )
 				return;
 		}
 
@@ -180,4 +180,3 @@ void RB_EndSurface( void ) {
 	//VBO_ClearQueue();
 #endif
 }
-

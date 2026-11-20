@@ -8,16 +8,16 @@
 			const int acff = 0;	// not implemented in pbr branch :(
 
 			if ( acff == 1 )		// ACFF_RGB
-				base.rgb *= ( 1.0 - fogAlpha );        
+				base.rgb *= ( 1.0 - fogAlpha );
 
 			else if ( acff == 2 )		// ACFF_RGBA
-				base *= ( 1.0 - fogAlpha );            
+				base *= ( 1.0 - fogAlpha );
 
 			else if ( acff == 3 )		// ACFF_ALPHA
-				base.a *= ( 1.0 - fogAlpha );         
+				base.a *= ( 1.0 - fogAlpha );
 
 			else			// default: ACFF_NONE
-				base = mix( base, fogColor, fogAlpha ); 
+				base = mix( base, fogColor, fogAlpha );
 		}
 	#endif
 
