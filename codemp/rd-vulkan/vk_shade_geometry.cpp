@@ -28,7 +28,7 @@ static VkBuffer shade_bufs[12];	// +4 qtangents, lightdir, bones, weight
 static int bind_base;
 static int bind_count;
 
-void vk_select_texture( const int index ) 
+void vk_select_texture( const int index )
 {
 	if (vk.ctmu == index)
 		return;
@@ -39,7 +39,7 @@ void vk_select_texture( const int index )
 	vk.ctmu = index;
 }
 
-void vk_set_depthrange( const Vk_Depth_Range depthRange ) 
+void vk_set_depthrange( const Vk_Depth_Range depthRange )
 {
 	tess.depthRange = depthRange;
 }
@@ -48,7 +48,7 @@ VkBuffer vk_get_vertex_buffer( void )
 {
 	return vk.cmd->vertex_buffer;
 }
- 
+
 static void get_mvp_transform( float *mvp )
 {
 	if (backEnd.projection2D)
@@ -93,7 +93,7 @@ void vk_update_mvp( const float *m, const DrawItem *draw ) {
 		get_mvp_transform(push_constants.mvp);
 
 #ifdef USE_VK_IMGUI
-	if ( draw ) 
+	if ( draw )
 	{
 		vk_imgui_get_viewport_mouse( push_constants.viewport_mouse );
 		push_constants.shaderIndex = draw->shader ? draw->shader->index : 0U;
@@ -102,7 +102,7 @@ void vk_update_mvp( const float *m, const DrawItem *draw ) {
 	push_constants.renderMode = (uint32_t)vk_imgui_get_render_mode();
 #endif
 
-	qvkCmdPushConstants(vk.cmd->command_buffer, vk.pipeline_layout, 
+	qvkCmdPushConstants(vk.cmd->command_buffer, vk.pipeline_layout,
 		VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(pushConst), &push_constants);
 
 #ifdef USE_VK_STATS
@@ -110,7 +110,7 @@ void vk_update_mvp( const float *m, const DrawItem *draw ) {
 #endif
 }
 
-void vk_set_2d( void ) 
+void vk_set_2d( void )
 {
 	if ( backEnd.projection2D ) {
 		return;
@@ -279,14 +279,14 @@ static void vk_vbo_bind_geometry_surface_sprites ( uint32_t flags )
 
 
 	shade_bufs[0] = tr.ss.vbo->buffer;
-	
+
 	vk.cmd->vbo_offset[0] = 0;	// xyz
 	vk.cmd->vbo_offset[1] = vbo->offsets[0];	// xyz
 	vk.cmd->vbo_offset[2] = vbo->offsets[1];	// normal
 	vk.cmd->vbo_offset[3] = vbo->offsets[2];	// color
 	vk.cmd->vbo_offset[4] = vbo->offsets[3];	// width height
 	vk.cmd->vbo_offset[5] = vbo->offsets[4];	// skew
-	
+
 	bind_count = 6;
 	bind_base = 0;
 
@@ -457,7 +457,7 @@ void vk_bind_lighting( int stage, int bundle )
 	}
 }
 
-static void vk_write_uniform_descriptor( VkWriteDescriptorSet *desc, VkDescriptorBufferInfo *info, 
+static void vk_write_uniform_descriptor( VkWriteDescriptorSet *desc, VkDescriptorBufferInfo *info,
 	VkBuffer buffer, VkDescriptorSet descriptor, const uint32_t binding, const size_t size )
 {
 	info[binding].buffer = buffer;
@@ -638,7 +638,7 @@ void vk_update_attachment_descriptors( void ) {
 		desc.pTexelBufferView = NULL;
 
 		qvkUpdateDescriptorSets( vk.device, 1, &desc, 0, NULL );
-		
+
 		// refraction
 		if ( vk.refractionActive )
 		{
@@ -801,14 +801,14 @@ void vk_create_indirect_buffer( VkDeviceSize size )
 	int i;
 
 	vk_debug("Create indirect buffer: vk.cmd->indirect_buffer \n");
-	
+
 	desc.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
 	desc.pNext = NULL;
 	desc.flags = 0;
 	desc.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
 	desc.queueFamilyIndexCount = 0;
 	desc.pQueueFamilyIndices = NULL;
-	
+
 	Com_Memset(&vb_memory_requirements, 0, sizeof(vb_memory_requirements));
 
 	for (i = 0; i < NUM_COMMAND_BUFFERS; i++) {
@@ -862,14 +862,14 @@ void vk_create_vertex_buffer( VkDeviceSize size )
 	int i;
 
 	vk_debug("Create vertex buffer: vk.cmd->vertex_buffer \n");
-	
+
 	desc.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
 	desc.pNext = NULL;
 	desc.flags = 0;
 	desc.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
 	desc.queueFamilyIndexCount = 0;
 	desc.pQueueFamilyIndices = NULL;
-	
+
 	Com_Memset(&vb_memory_requirements, 0, sizeof(vb_memory_requirements));
 
 	for (i = 0; i < NUM_COMMAND_BUFFERS; i++) {
@@ -919,9 +919,9 @@ void vk_reset_descriptor( int index )
 void vk_update_descriptor( int tmu, VkDescriptorSet curDesSet )
 {
 	if (vk.cmd->descriptor_set.current[tmu] != curDesSet) {
-		vk.cmd->descriptor_set.start = 
+		vk.cmd->descriptor_set.start =
 			(tmu < vk.cmd->descriptor_set.start) ? tmu : vk.cmd->descriptor_set.start;
-		vk.cmd->descriptor_set.end = 
+		vk.cmd->descriptor_set.end =
 			(tmu > vk.cmd->descriptor_set.end) ? tmu : vk.cmd->descriptor_set.end;
 	}
 
@@ -933,7 +933,7 @@ void vk_update_descriptor_offset( int index, uint32_t offset )
 	vk.cmd->descriptor_set.offset[index] = offset;
 }
 
-void vk_bind_descriptor_sets( void ) 
+void vk_bind_descriptor_sets( void )
 {
 	uint32_t offsets[VK_DESC_UNIFORM_COUNT], offset_count;
 	uint32_t start, end, count, i;
@@ -1081,7 +1081,7 @@ void ComputeColors( const int b, color4ub_t *dest, const shaderStage_t *pStage, 
 
 	// does not work for rotated models, technically, this should also be a CGEN type.
 	// But that would entail adding new shader commands....which is too much work for one thing
-	if (backEnd.currentEntity->e.renderfx & RF_VOLUMETRIC) 
+	if (backEnd.currentEntity->e.renderfx & RF_VOLUMETRIC)
 	{
 		int			i;
 		float* normal, dot;
@@ -1210,7 +1210,7 @@ void ComputeColors( const int b, color4ub_t *dest, const shaderStage_t *pStage, 
 	case CGEN_LIGHTMAPSTYLE:
 		for (i = 0; i < tess.numVertexes; i++)
 		{
-			*(int *)dest[i] = *(int *)styleColors[pStage->lightmapStyle[b%2]]; 
+			*(int *)dest[i] = *(int *)styleColors[pStage->lightmapStyle[b%2]];
 		}
 		break;
 	}
@@ -1403,7 +1403,7 @@ VkDrawIndexedIndirectCommand *vk_reserve_draw_indexed_indirect( uint32_t count, 
 }
 
 #if 0
-uint32_t vk_push_indirect( int count, const void *data ) 
+uint32_t vk_push_indirect( int count, const void *data )
 {
 	const uint32_t offset = vk.cmd->indirect_buffer_offset;	// no alignment for indirect buffer?
 	const uint32_t size = count * sizeof(VkDrawIndexedIndirectCommand);
@@ -1521,7 +1521,7 @@ static void vk_set_fog_params( vkUniform_t *uniform, int *fogStage )
 			*fogStage = 1;
 			return;
 		}
-		
+
 		const fogProgramParms_t *fp = RB_CalcFogProgramParms();
 		// vertex data
 		VectorCopy4(fp->fogDistanceVector, uniform->fog.fogDistanceVector);
@@ -1817,7 +1817,7 @@ static void vk_compute_tex_mods( const textureBundle_t *bundle, float *outMatrix
 	for ( tm = 0; tm < bundle->numTexMods ; tm++ ) {
 		switch ( bundle->texMods[tm].type )
 		{
-			
+
 		case TMOD_NONE:
 			tm = TR_MAX_TEXMODS;		// break out of for loop
 			break;
@@ -1837,7 +1837,7 @@ static void vk_compute_tex_mods( const textureBundle_t *bundle, float *outMatrix
 		case TMOD_SCALE:
 			RB_CalcScaleTexMatrix( bundle->texMods[tm].translate, matrix );
 			break;
-		
+
 		case TMOD_STRETCH:
 			RB_CalcStretchTexMatrix( &bundle->texMods[tm].wave,  matrix );
 			break;
@@ -1856,7 +1856,7 @@ static void vk_compute_tex_mods( const textureBundle_t *bundle, float *outMatrix
 		}
 
 		switch ( bundle->texMods[tm].type )
-		{	
+		{
 		case TMOD_NONE:
 		case TMOD_TURBULENT:
 		default:
@@ -1894,7 +1894,7 @@ static void vk_set_attr_color( color4ub_t *dest, const qboolean skip ){
 	uint32_t i;
 	int numVerts;
 
-	numVerts = ( tess.vbo_world_index && tess.surfType == SF_MDX ) ? 
+	numVerts = ( tess.vbo_world_index && tess.surfType == SF_MDX ) ?
 		tess.mesh_ptr->numVertexes : tess.numVertexes;
 
 	if ( skip ) {
@@ -1912,10 +1912,10 @@ static void vk_set_attr_color( color4ub_t *dest, const qboolean skip ){
 #endif
 
 static void vk_compute_tex_coords( const textureBundle_t *bundle, vktcMod_t *tcMod, vktcGen_t *tcGen ) {
-	vk_compute_tex_mods( bundle, tcMod->matrix, tcMod->offTurb ); 
+	vk_compute_tex_mods( bundle, tcMod->matrix, tcMod->offTurb );
 
 	tcGen->type = bundle->tcGen;
-	
+
 	if ( bundle->tcGen == TCGEN_VECTOR )
 	{
 		VectorCopy( bundle->tcGenVectors[0], tcGen->vector0 );
@@ -1923,8 +1923,8 @@ static void vk_compute_tex_coords( const textureBundle_t *bundle, vktcMod_t *tcM
 	}
 }
 
-static void vk_compute_colors( const int b, const shaderStage_t *pStage, int forceRGBGen ){	
-	if ( backEnd.currentEntity->e.renderfx & RF_VOLUMETRIC ) 
+static void vk_compute_colors( const int b, const shaderStage_t *pStage, int forceRGBGen ){
+	if ( backEnd.currentEntity->e.renderfx & RF_VOLUMETRIC )
 		return;
 
 	float *baseColor, *vertColor;
@@ -1935,14 +1935,14 @@ static void vk_compute_colors( const int b, const shaderStage_t *pStage, int for
 	baseColor = (float*)uniform_global.bundle[b].baseColor;
 	vertColor = (float*)uniform_global.bundle[b].vertColor;
 
-	baseColor[0] = baseColor[1] = baseColor[2] = baseColor[3] = 1.0f;  	
-   	vertColor[0] = vertColor[1] = vertColor[2] = vertColor[3] = 0.0f;
+	baseColor[0] = baseColor[1] = baseColor[2] = baseColor[3] = 1.0f;
+	vertColor[0] = vertColor[1] = vertColor[2] = vertColor[3] = 0.0f;
 
 	if ( !forceRGBGen )
 		rgbGen = pStage->bundle[b].rgbGen;
 
 	switch ( rgbGen) {
-		case CGEN_IDENTITY_LIGHTING: 
+		case CGEN_IDENTITY_LIGHTING:
 			baseColor[0] = baseColor[1] = baseColor[2] = tr.identityLight;
 			break;
 		case CGEN_EXACT_VERTEX:
@@ -2037,7 +2037,7 @@ static void vk_compute_colors( const int b, const shaderStage_t *pStage, int for
 		case AGEN_VERTEX:
 			if ( rgbGen != CGEN_VERTEX ) {
 				baseColor[3] = 0.0f;
-				vertColor[3] = 1.0f;			
+				vertColor[3] = 1.0f;
 			}
 			break;
 		case AGEN_ONE_MINUS_VERTEX:
@@ -2056,12 +2056,12 @@ static void vk_compute_colors( const int b, const shaderStage_t *pStage, int for
 	}
 
 	if ( backEnd.currentEntity && backEnd.currentEntity->e.renderfx & RF_FORCE_ENT_ALPHA ) {
-		baseColor[3] = backEnd.currentEntity->e.shaderRGBA[3] / 255.0f; 
+		baseColor[3] = backEnd.currentEntity->e.shaderRGBA[3] / 255.0f;
 		vertColor[3] = 0.0f;
 	}
 
 	// multiply color by overbrightbits if this isn't a blend
-	if ( tr.overbrightBits 
+	if ( tr.overbrightBits
 	 && !( ( pStage->stateBits & GLS_SRCBLEND_BITS ) == GLS_SRCBLEND_DST_COLOR )
 	 && !( ( pStage->stateBits & GLS_SRCBLEND_BITS ) == GLS_SRCBLEND_ONE_MINUS_DST_COLOR )
 	 && !( ( pStage->stateBits & GLS_DSTBLEND_BITS ) == GLS_DSTBLEND_SRC_COLOR )
@@ -2179,7 +2179,7 @@ static void vk_compute_deform( void ) {
 	if ( type != DEFORM_NONE ) {
 		info->time = tess.shaderTime;
 		info->type = type;
-		info->func = waveFunc;	
+		info->func = waveFunc;
 	}
 }
 
@@ -2258,7 +2258,7 @@ void vk_lighting_pass( void )
 	{
 		ComputeTexCoords(tess.shader->lightingBundle, &pStage->bundle[tess.shader->lightingBundle]);
 	}
-	
+
 	vk_bind_pipeline(pipeline);
 	vk_bind_index();
 	vk_bind_lighting( tess.shader->lightingStage, tess.shader->lightingBundle );
@@ -2294,7 +2294,7 @@ void vk_merge_surface_sprite_commands(vk_ss_group_t *group)
 
     int write = 0;
 
-    for ( int read = 1; read < group->num_commands; read++ ) 
+    for ( int read = 1; read < group->num_commands; read++ )
 	{
         vk_ss_group_cmd_t *a = &group->cmd[write];
         vk_ss_group_cmd_t *b = &group->cmd[read];
@@ -2304,15 +2304,15 @@ void vk_merge_surface_sprite_commands(vk_ss_group_t *group)
 
         int b_start = b->firstInstance;
         int b_end   = b->firstInstance + b->numInstances;
-		
+
 		// merge b into a when adjacent
-        if ( b_start <= a_end ) 
-		{ 
+        if ( b_start <= a_end )
+		{
 			a->firstInstance = MIN( b_start, a_start );
 			a->numInstances = MAX( b_end, a_end ) - a->firstInstance;
         }
-		else 
-		{ 
+		else
+		{
             if ( ++write != read )
                 group->cmd[write] = *b;
         }
@@ -2344,7 +2344,7 @@ void RB_SurfaceSpritesVBO( srfSprites_t *surf )
 			continue;
 
 		tess.shader = group->def.shader;
-		shaderStage_t *firstStage = tess.shader->stages[0];	
+		shaderStage_t *firstStage = tess.shader->stages[0];
 		static int fog_stage;
 
 		tess.surfType = SF_SPRITES;
@@ -2378,11 +2378,11 @@ void RB_SurfaceSpritesVBO( srfSprites_t *surf )
 			{
 				get_mvp_transform( push_constants );
 			}
-			else 
+			else
 			{
 				orientationr_t ori;
 				trRefEntity_t *ent = &tr.refdef.entities[entity_num];
-	
+
 				R_RotateForEntity( ent, &backEnd.viewParms, &ori );
 
 				const float* p = backEnd.viewParms.projectionMatrix;
@@ -2421,10 +2421,10 @@ void RB_SurfaceSpritesVBO( srfSprites_t *surf )
 		item.indexedIndirect = qtrue;		// change type
 		item.draw.params.indexedIndirect.numDraws = group->num_commands;
 
-		// ~sunny, this worth cpu cycles? 
+		// ~sunny, this worth cpu cycles?
 		// eg. t2_dpred issues alot of tiny ss drawsurfs
-		if ( group->num_commands > 10 && r_surfaceSprites->integer == 2 ) 
-			vk_merge_surface_sprite_commands( group ); 
+		if ( group->num_commands > 10 && r_surfaceSprites->integer == 2 )
+			vk_merge_surface_sprite_commands( group );
 
 		VkDrawIndexedIndirectCommand *cmd = vk_reserve_draw_indexed_indirect( group->num_commands, &item.draw.params.indexedIndirect.offset );
 
@@ -2663,7 +2663,7 @@ void RB_StageIteratorGeneric( void )
 	if ( tess.vbo_world_index != 0 ) {
 		VBO_PrepareQueues();
 		tess.vboStage = 0;
-	} 
+	}
 	else
 #endif
 	{
@@ -2694,7 +2694,7 @@ void RB_StageIteratorGeneric( void )
 
 	Com_Memset( &uniform_global, 0, sizeof(uniform_global) );
 	
-	if ( backEnd.currentEntity != &tr.worldEntity ) 
+	if ( backEnd.currentEntity != &tr.worldEntity )
 		vk_compute_deform();
 
 	for ( stage = 0; stage < MAX_SHADER_STAGES; stage++ )
@@ -2746,10 +2746,10 @@ void RB_StageIteratorGeneric( void )
 			if ( pStage->bundle[i].image[0] != NULL )  {
 				vk_select_texture( i );
 
-				if ( backEnd.isGlowPass ) 
+				if ( backEnd.isGlowPass )
 				{
 					// use blackimage for non glow bundles during a glowPass
-					if ( !pStage->bundle[i].glow ) 
+					if ( !pStage->bundle[i].glow )
 					{
 						vk_bind( tr.blackImage );
 						Com_Memset( tess.svars.colors[i], 0xff, tess.numVertexes * 4 );
@@ -2784,7 +2784,7 @@ void RB_StageIteratorGeneric( void )
 					ComputeColors( i, tess.svars.colors[i], pStage, forceRGBGen );
 			}
 		}
-	
+
 		// reject this stage if it's not a glow stage but we are doing a glow pass.
 		if ( backEnd.isGlowPass && !pStage->glow )
 			continue;
@@ -2838,12 +2838,12 @@ void RB_StageIteratorGeneric( void )
 			if ( forceRGBGen && !(tess_flags & TESS_RGBA0) )
 			{
 				tess_flags |= TESS_RGBA0;
-				def.shader_type = !pStage->mtEnv ? TYPE_SINGLE_TEXTURE : 
+				def.shader_type = !pStage->mtEnv ? TYPE_SINGLE_TEXTURE :
 					( pStage->mtEnv3 ? TYPE_MULTI_TEXTURE_ADD3 : TYPE_MULTI_TEXTURE_ADD2);
 			}
 
 			// refraction
-			if ( is_refraction ) 
+			if ( is_refraction )
 			{
 				def.shader_type = TYPE_REFRACTION;
 				def.face_culling = CT_TWO_SIDED;
@@ -2857,7 +2857,7 @@ void RB_StageIteratorGeneric( void )
 				// depth write, so faces through the model will be stomped over by nearer ones. this works because
 				// we draw RF_FORCE_ENT_ALPHA stuff after everything else, including standard alpha surfs.
 #ifdef RF_ALPHA_DEPTH
-				if ( backEnd.currentEntity->e.renderfx & RF_ALPHA_DEPTH ) 
+				if ( backEnd.currentEntity->e.renderfx & RF_ALPHA_DEPTH )
 					def.state_bits |= GLS_DEPTHMASK_TRUE;
 #endif
 			}
@@ -2876,7 +2876,7 @@ void RB_StageIteratorGeneric( void )
 				pipeline = vk_find_pipeline_ext( 0, &def, qfalse );
 		}
 
-		if ( is_refraction ) 
+		if ( is_refraction )
 		{
 			// bind extracted color image copy / blit
 			vk_update_descriptor( VK_DESC_TEXTURE0, vk.refraction_extract_descriptor );
@@ -2884,7 +2884,7 @@ void RB_StageIteratorGeneric( void )
 			Com_Memset( &uniform.refraction, 0, sizeof(uniform.refraction) );
 
 			if ( !tess.vbo_model )
-				vk_compute_tex_coords( &pStage->bundle[0], &uniform.refraction.tcMod, &uniform.refraction.tcGen ); 
+				vk_compute_tex_coords( &pStage->bundle[0], &uniform.refraction.tcMod, &uniform.refraction.tcGen );
 		}
 
 		VectorCopy4( pStage->normalScale, uniform_global.normalScale );

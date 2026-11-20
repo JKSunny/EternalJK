@@ -10,7 +10,7 @@
 		vec4 lightPos;
 		vec4 lightColor;
 		vec4 lightVector;
-	//#ifdef USE_FOG	
+	//#ifdef USE_FOG
 		// fog parameters:
 		vec4 fogDistanceVector;
 		vec4 fogDepthVector;
@@ -41,7 +41,7 @@
 
 	layout(set = VK_DESC_UNIFORM, binding = VK_DESC_UNIFORM_GLOBAL_BINDING) uniform Global {
 		vkUniformGlobal_t u_global;
-	};	
+	};
 #endif
 
 layout(set = VK_DESC_READBACK, binding = 0) buffer Readback {
@@ -236,7 +236,7 @@ void main() {
 		vec4 color2 = texture(texture2, frag_tex_coord2) * frag_color0;
 		base = vec4(color0.rgb + color1.rgb + color2.rgb, color0.a * color1.a * color2.a);
 	}
-	else 
+	else
 	{
 		// default case, modulate
 		vec4 color1 = texture(texture1, frag_tex_coord1);
@@ -464,7 +464,7 @@ void main() {
 #else
 		// rend2 behavior: skip specular when r_deluxeMapping = 0 on lightmapped surfaces
 		#if ( defined(USE_LIGHTMAP) || defined(USE_LIGHT_VERTEX) )
-			if ( deluxe_specular_scale != 0.0 
+			if ( deluxe_specular_scale != 0.0
 			#if defined(USE_LIGHTMAP)
 				&& deluxe_mapping > -1
 			#endif

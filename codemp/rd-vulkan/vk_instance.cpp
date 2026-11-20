@@ -405,11 +405,11 @@ static void vk_create_instance( void )
 static VkFormat get_hdr_format( VkFormat base_format )
 {
     switch (r_hdr->integer) {
-        case -1: 
+        case -1:
             return VK_FORMAT_B4G4R4A4_UNORM_PACK16;
-        case 1: 
+        case 1:
             return VK_FORMAT_R16G16B16A16_UNORM;
-        default: 
+        default:
             return base_format;
     }
 }
@@ -541,7 +541,7 @@ qboolean vk_select_surface_format( VkPhysicalDevice physical_device, VkSurfaceKH
         ri.Printf(PRINT_ERROR, "vkGetPhysicalDeviceSurfaceFormatsKHR returned error %i\n", result);
         return qfalse;
     }
- 
+
     if (format_count == 0) {
         ri.Printf(PRINT_ERROR, "...no surface formats found\n");
         return qfalse;
@@ -820,7 +820,7 @@ static qboolean vk_create_device( VkPhysicalDevice physical_device, int device_i
 				memoryRequirements2 = qtrue;
 			}
 			else if (strcmp( ext, VK_EXT_DEBUG_MARKER_EXTENSION_NAME ) == 0 ) {
-				debugMarker = qtrue; 
+				debugMarker = qtrue;
 			}
 			else if ( strcmp( ext, VK_EXT_TOOLING_INFO_EXTENSION_NAME ) == 0 ) {
 				toolingInfo = qtrue;
@@ -932,7 +932,6 @@ static qboolean vk_create_device( VkPhysicalDevice physical_device, int device_i
 		if ( timelineSemaphore ) {
 			device_extension_list[ device_extension_count++ ] = VK_KHR_TIMELINE_SEMAPHORE_EXTENSION_NAME;
 		}
-
 		if ( memoryModel ) {
 			device_extension_list[ device_extension_count++ ] = VK_KHR_VULKAN_MEMORY_MODEL_EXTENSION_NAME;
 		}
@@ -1223,8 +1222,10 @@ __initStart:
 #endif
 
 	qvkGetInstanceProcAddr = (PFN_vkGetInstanceProcAddr)ri.VK_GetInstanceProcAddress();
-	if (qvkGetInstanceProcAddr == NULL)
-		vk_debug("Failed to find entrypoint vkGetInstanceProcAddr\n");
+	if (qvkGetInstanceProcAddr == NULL) {
+		ri.Error(ERR_FATAL, "Vulkan loader did not provide vkGetInstanceProcAddr");
+		return;
+	}
 
 	//
 	// Get functions that do not depend on VkInstance (vk.instance == nullptr at this point).
@@ -1273,9 +1274,9 @@ __initStart:
 
 	// create surface
 #if defined(USE_JK2) || defined(USE_OPENJK)	// should backport (void**) to EJK
-	if (!ri.VK_createSurfaceImpl(vk.instance, (void**)&vk.surface)) 
+	if (!ri.VK_createSurfaceImpl(vk.instance, (void**)&vk.surface))
 #else
-	if (!ri.VK_createSurfaceImpl(vk.instance, &vk.surface)) 
+	if (!ri.VK_createSurfaceImpl(vk.instance, &vk.surface))
 #endif
 	{
 		ri.Error(ERR_FATAL, "Error creating Vulkan surface");

@@ -54,7 +54,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 	#define MAX_VBOS      4096
 
 	#define USE_VBO_GHOUL2
-	#define USE_VBO_MDV	
+	#define USE_VBO_MDV
 	#define USE_VBO_SS
 	#define USE_VBO_GRID		/* put SF_GRID to VBO */
 #endif
@@ -70,7 +70,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #define MAX_REAL_DLIGHTS		( MAX_DLIGHTS*2 )
 #define MAX_LITSURFS			( MAX_DRAWSURFS )
 #define	MAX_FLARES				256
-	
+
 #define MAX_TEXTURE_SIZE		2048 // must be less or equal to 32768
 #define MAX_TEXTURE_UNITS		8
 
@@ -383,7 +383,7 @@ typedef struct {
 #endif
 
 typedef struct VBO_s
-{	
+{
 	int				index;
 
 	VkBuffer		buffer;
@@ -410,7 +410,7 @@ typedef struct IBO_s
 	struct {
 		VkBuffer		buffer;
 		VkDeviceMemory	memory;
-	} staging;	
+	} staging;
 } IBO_t;
 
 //===============================================================================
@@ -814,7 +814,7 @@ typedef struct textureBundle_s {
 
 	bool			oneShotAnimMap;				// check this
 	bool			vertexLightmap;				// check this
-	
+
 	waveForm_t		rgbWave;
 	colorGen_t		rgbGen;
 
@@ -970,7 +970,7 @@ typedef struct shader_s {
 
 	qboolean	fogCollapse;
 	int			tessFlags;
-	
+
 	shaderStage_t	*stages[MAX_SHADER_STAGES];
 	deformStage_t	*deforms[MAX_SHADER_DEFORMS];
 
@@ -987,7 +987,7 @@ typedef struct shader_s {
 	float		clampTime;							// time this shader is clamped to
 	float		timeOffset;                         // current time offset for this shader
 
-	
+
 	qboolean	useDistortion;
 	qboolean	hasGlow;							// True if this shader has a stage with glow in it (just an optimization).
 
@@ -1153,7 +1153,7 @@ typedef struct viewParms_s {
 	orientationr_t	ori;					// Can't use "or" as it is a reserved word with gcc DREWS 2/2/2002
 	orientationr_t	world;
 	vec3_t			pvsOrigin;				// may be different than or.origin for portals
-	portalView_t	portalView;				// define view type for default, portal or mirror 
+	portalView_t	portalView;				// define view type for default, portal or mirror
 	int				frameSceneNum;			// copied from tr.frameSceneNum
 	int				frameCount;				// copied from tr.frameCount
 	cplane_t		portalPlane;			// clip anything behind this if mirroring
@@ -1941,7 +1941,7 @@ typedef struct {
 
 	textureCompressionRef_t textureCompression;
 	qboolean				textureFloat;
-	
+
 	qboolean swizzleNormalmap;
 
 	qboolean framebufferMultisample;
@@ -2088,7 +2088,7 @@ typedef struct trGlobals_s {
 	image_t					*dlightImage;		// inverse-quare highlight for projective adding
 	image_t					*flareImage;
 	image_t					*whiteImage;		// full of 0xff
-	image_t					*blackImage;			
+	image_t					*blackImage;
 	image_t					*identityLightImage;// full of tr.identityLightByte
 #ifdef VK_CUBEMAP
 	image_t					*emptyCubemap;
@@ -2373,7 +2373,7 @@ extern	cvar_t	*r_shadows;				// controls shadows: 0 = none, 1 = blur, 2 = stenci
 extern	cvar_t	*r_flares;				// light flares
 //extern	cvar_t	*r_flareSize;			// light flare size
 //extern cvar_t	*r_flareFade;
-//extern cvar_t	*r_flareCoeff;			// coefficient for the flare intensity falloff function. 
+//extern cvar_t	*r_flareCoeff;			// coefficient for the flare intensity falloff function.
 
 extern	cvar_t	*r_intensity;
 
@@ -2665,7 +2665,7 @@ struct shaderCommands_s
 	IBO_t			*ibo_model; // ghoul2/mdv item index
 	int				vboStage;
 	qboolean		allowVBO;
-	
+
 #endif
 
 	shader_t		*shader;
@@ -3213,7 +3213,7 @@ Ghoul2 Insert End
 
 void R_InitDecals( void );
 void RE_ClearDecals( void );
-void RE_AddDecalToScene( qhandle_t shader, const vec3_t origin, const vec3_t dir, float orientation, 
+void RE_AddDecalToScene( qhandle_t shader, const vec3_t origin, const vec3_t dir, float orientation,
 	float r, float g, float b, float a, qboolean alphaFade, float radius, qboolean temporary );
 void R_AddDecals( void );
 

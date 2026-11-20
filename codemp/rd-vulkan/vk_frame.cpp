@@ -117,7 +117,7 @@ void vk_destroy_sync_primitives( void )
         qvkDestroyFence(vk.device, vk.tess[i].rendering_finished_fence, NULL);
         vk.tess[i].waitForFence = qfalse;
         vk.tess[i].swapchain_image_acquired = qfalse;
-    } 
+    }
 
 #ifdef USE_UPLOAD_QUEUE
 	qvkDestroyFence( vk.device, vk.aux_fence, NULL );
@@ -134,13 +134,13 @@ void vk_create_framebuffers()
     VkImageView attachments[3];
     VkFramebufferCreateInfo desc;
     uint32_t i;
-    
+
     desc.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
     desc.pNext = NULL;
     desc.flags = 0;
     desc.pAttachments = attachments;
     desc.layers = 1;
-    
+
     for (i = 0; i < vk.swapchain_image_count; i++)
     {
         desc.renderPass = vk.render_pass.main.handle;
@@ -620,7 +620,7 @@ _retry:
         vk_begin_main_render_pass();
     }
 
-	// dynamic vertex buffer layout 
+	// dynamic vertex buffer layout
     vk.cmd->vertex_buffer_offset = 0;
     vk.cmd->indirect_buffer_offset = 0;
     Com_Memset( vk.cmd->buf_offset, 0, sizeof( vk.cmd->buf_offset ) );

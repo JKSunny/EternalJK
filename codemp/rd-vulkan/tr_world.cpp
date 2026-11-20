@@ -340,7 +340,7 @@ R_AddWorldSurface
 static void R_AddWorldSurface( msurface_t *surf, const trRefEntity_t *entity,
 	int entityNum, qboolean noViewCount = qfalse )
 {
-	if ( !noViewCount ) 
+	if ( !noViewCount )
 	{
 		if ( surf->viewCount == tr.viewCount ) {
 			return;
@@ -1212,8 +1212,8 @@ const void *R_DrawWireframeAutomap( const void *data )
 
 	// TEMP
 	return (const void*)(cmd + 1);
-	
-	
+
+
 	if (!r_autoMap || !r_autoMap->integer)
 	{
 		return (const void *)(cmd + 1);

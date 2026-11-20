@@ -1627,7 +1627,7 @@ static void R_GenerateDrawSurfs( viewParms_t *viewParms, trRefdef_t *refdef )
 
 	R_AddEntitySurfaces( refdef );
 
-	
+
 #ifdef USE_VBO_SS
 	if ( tr.ss.groups_count )
 	{
