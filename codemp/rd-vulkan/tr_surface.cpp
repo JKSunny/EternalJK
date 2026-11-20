@@ -559,7 +559,7 @@ static void RB_SurfaceBeam(void)
 		VectorCopy(points[i][1], tess.xyz[i * 2 + 1]);
 	}
 	tess.numVertexes = (NUM_BEAM_SEGS + 1) * 2;
-	
+
 	vk_bind_pipeline(vk.std_pipeline.surface_beam_pipeline);
 	vk_bind_geometry(TESS_XYZ | TESS_RGBA0);
 	vk_bind_geometry_buffer();
@@ -958,7 +958,7 @@ static void RB_SurfaceCylinder( void )
 		else
 			nextSegment = 0;
 
- 		VectorCopy( upper_points[i].xyz, verts[0].xyz );
+		VectorCopy( upper_points[i].xyz, verts[0].xyz );
 		verts[0].st[1] = 1.0f;
 		verts[0].st[0] = detail * i;
 		verts[0].modulate[0] = (byte)(e->shaderRGBA[0]);
@@ -1365,8 +1365,8 @@ static void LerpMeshVertexes_ ( md3Surface_t *surf, float backlerp )
 
 //			VectorNormalize (outNormal);
 		}
-    	VectorArrayNormalize((vec4_t *)tess.normal[tess.numVertexes], numVerts);
-   	}
+	VectorArrayNormalize((vec4_t *)tess.normal[tess.numVertexes], numVerts);
+	}
 }
 #endif
 
@@ -1673,7 +1673,6 @@ void RB_SurfaceFace( srfSurfaceFace_t *surf ) {
 	for ( i = 0, v = surf->points[0], ndx = tess.numVertexes; i < numPoints; i++, v += VERTEXSIZE, ndx++ )
 	{
 		VectorCopy( v, tess.xyz[ndx]);
-
 
 		tess.texCoords[0][ndx][0] = v[6];	// squeezed in in normals
 		tess.texCoords[0][ndx][1] = v[7];

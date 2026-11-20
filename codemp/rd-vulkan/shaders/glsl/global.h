@@ -107,7 +107,7 @@
 #endif
 
 // entity
-STRUCT (  
+STRUCT (
     VEC4	( ambientLight )
     VEC4	( directedLight )
     VEC4	( localLightOrigin )
@@ -133,7 +133,7 @@ STRUCT(
 // fog
 #define FOG_ENTRY_T(n) vkUniformFogEntry_t n;
 
-STRUCT (  
+STRUCT (
     VEC4	( plane )
     VEC4	( color )
     FLOAT	( depthToOpaque )
@@ -141,7 +141,7 @@ STRUCT (
     PAD2	( pad0 )
 , vkUniformFogEntry_t )
 
-STRUCT (  
+STRUCT (
 	INT		        ( num_fogs )
     PAD3	        ( pad0 )
     FOG_ENTRY_T     ( fogs[16] )
@@ -150,7 +150,7 @@ STRUCT (
 #undef FOG_ENTRY_T
 
 // surface sprites
-STRUCT (  
+STRUCT (
     VEC2	( fxGrow )
     FLOAT	( fxDuration )
     FLOAT	( fadeStartDistance )
@@ -164,12 +164,12 @@ STRUCT (
 , SurfaceSpriteBlock )
 
 // global
-STRUCT (  
+STRUCT (
     VEC4	( matrix )
     VEC4	( offTurb )
 , vktcMod_t )
 
-STRUCT (  
+STRUCT (
     VEC3	( vector0 )
     PAD1    ( pad0 )
     VEC3	( vector1 )
@@ -183,7 +183,7 @@ STRUCT (
     #define DISINTEGRATION_T(n) vkDisintegration_t n;
     #define DEFORM_T(n)         vkDeform_t n;
 
-    STRUCT (  
+    STRUCT (
         VEC4	( baseColor )
         VEC4	( vertColor )
         TCMOD_T	( tcMod )
@@ -194,12 +194,12 @@ STRUCT (
         PAD1    ( pad0 )
     , vkBundle_t )
 
-    STRUCT (  
+    STRUCT (
         VEC3	( origin )
         FLOAT	( threshold )
     , vkDisintegration_t )
 
-    STRUCT (  
+    STRUCT (
 	    FLOAT	( base )
 	    FLOAT	( amplitude )
 	    FLOAT	( phase )
@@ -213,7 +213,7 @@ STRUCT (
         PAD2    ( pad0 )
     , vkDeform_t )
 
-    STRUCT (  
+    STRUCT (
         BUMDLE_T            ( bundle[3] )
         DISINTEGRATION_T    ( disintegration )
         DEFORM_T            ( deform )
@@ -234,13 +234,13 @@ STRUCT (
 #ifdef VK_DLIGHT_GPU
     #define LIGHT_ENTRY_T(n) vkUniformLightEntry_t n;
 
-    STRUCT (  
+    STRUCT (
 	    VEC4				( origin )
 	    VEC3				( color )
 	    FLOAT				( radius )
     , vkUniformLightEntry_t )
 
-    STRUCT (  
+    STRUCT (
 	    UINT				( num_lights )
         PAD3                ( pad0 )
 	    LIGHT_ENTRY_T		( light[64] )
@@ -285,7 +285,7 @@ STRUCT (
 	UINT	( steps )
 , vkExtractSSAO_t )
 
-STRUCT (  
+STRUCT (
     VEC4	( projection )
 
     VEC2    ( texture_scale )   // aka pad0
@@ -303,7 +303,7 @@ STRUCT (
 #define LIGHTGRID_DEBUG_MODE_DIRECTION  3
 #define LIGHTGRID_DEBUG_MODE_COUNT      4
 
-STRUCT (  
+STRUCT (
     VEC4	( ambientLight )
     VEC4	( directedLight )
     VEC4	( lightDir )
