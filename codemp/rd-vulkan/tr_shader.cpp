@@ -2071,7 +2071,7 @@ static qboolean ParseStage(shaderStage_t *stage, const char **text)
 		{
 			char buffer[1024] = "";
 			char param[128];
-			strcpy(param, token);
+			Q_strncpyz(param, token, sizeof(param));
 
 			while (1)
 			{
@@ -5029,11 +5029,12 @@ static void FixRenderCommandList( int newShader ) {
 
 	if ( cmdList ) {
 		const void* curCmd = cmdList->cmds;
+		const byte* endCmd = cmdList->cmds + cmdList->used;
 
-		*( (int *)( cmdList->cmds + cmdList->used ) ) = RC_END_OF_LIST;
-
-		while ( 1 ) {
+		while ( (const byte*)curCmd < endCmd ) {
 			curCmd = PADP(curCmd, sizeof(void *));
+			if ( (const byte*)curCmd + sizeof(int) > endCmd )
+				return;
 
 			switch (*(const int*)curCmd) {
 			case RC_SET_COLOR:
@@ -5064,18 +5065,15 @@ static void FixRenderCommandList( int newShader ) {
 			{
 				int i;
 				drawSurf_t	*drawSurf;
-				shader_t	*shader;
-				int			entityNum;
 				int			sortedIndex;
-				int			cubemap;
 				const drawSurfsCommand_t* ds_cmd = (const drawSurfsCommand_t*)curCmd;
 
 				for ( i = 0, drawSurf = ds_cmd->drawSurfs; i < ds_cmd->numDrawSurfs; i++, drawSurf++ ) {
-					R_DecomposeSort( drawSurf->sort, &entityNum, &shader, &cubemap );
 					sortedIndex = (( drawSurf->sort >> QSORT_SHADERNUM_SHIFT ) & SHADERNUM_MASK);
 					if ( sortedIndex >= newShader ) {
-						sortedIndex = shader->sortedIndex;
-						drawSurf->sort = R_CreateSortKey( entityNum, sortedIndex, cubemap );
+						// The sorted table has already moved. The old index no longer
+						// identifies the old shader; shift the key directly instead.
+						drawSurf->sort += (1u << QSORT_SHADERNUM_SHIFT);
 					}
 				}
 				curCmd = (const void *)(ds_cmd + 1);
