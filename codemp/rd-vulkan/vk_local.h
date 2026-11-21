@@ -62,7 +62,7 @@ typedef float mat4_t[16];
 typedef float mat3x4_t[12];
 typedef unsigned int uvec4_t[4];
 
-#define BUFFER_OFFSET(i) ((char *)NULL + (i))
+#define BUFFER_OFFSET(i) ((char *)(uintptr_t)(i))
 
 #ifndef MAX
 #define MAX(x,y) ((x)>(y)?(x):(y))
@@ -317,7 +317,7 @@ typedef enum {
 	TYPE_BLEND3_DST_COLOR_SRC_ALPHA,
 	TYPE_BLEND3_DST_COLOR_SRC_ALPHA_ENV,
 
-	TYPE_GENERIC_END = TYPE_BLEND3_MIX_ONE_MINUS_ALPHA_ENV
+	TYPE_GENERIC_END = TYPE_BLEND3_DST_COLOR_SRC_ALPHA_ENV
 
 } Vk_Shader_Type;
 
@@ -1139,6 +1139,7 @@ typedef struct {
 	qboolean debugMarkers;
 	qboolean wideLines;
 	qboolean clearAttachment;		// requires VK_IMAGE_USAGE_TRANSFER_DST_BIT
+	qboolean swapchainTransferDst;	// optional splash transfer destination
 	qboolean fboActive;
 	qboolean blitEnabled;
 
@@ -1278,7 +1279,7 @@ void		vk_create_swapchain( VkPhysicalDevice physical_device, VkDevice device,
 	VkSurfaceKHR surface, VkSurfaceFormatKHR surface_format, VkSwapchainKHR *swapchain);
 
 // frame
-void		vk_begin_frame( void );
+qboolean	vk_begin_frame( void );
 void		vk_end_frame( void );
 void		vk_present_frame( void );
 void		vk_create_framebuffers( void );
@@ -1312,8 +1313,8 @@ VkCommandBuffer vk_begin_command_buffer( void );
 void		vk_end_command_buffer( VkCommandBuffer command_buffer, const char *location );
 void		vk_create_command_pool( void );
 void		vk_create_command_buffer( void );
-void vk_record_image_layout_transition( VkCommandBuffer cmdBuf, VkImage image, 
-	VkImageAspectFlags image_aspect_flags, 
+void vk_record_image_layout_transition( VkCommandBuffer cmdBuf, VkImage image,
+	VkImageAspectFlags image_aspect_flags,
 	VkImageLayout old_layout, VkImageLayout new_layout, uint32_t src_stage_override, uint32_t dst_stage_override );
 
 
@@ -1385,8 +1386,8 @@ void		R_SetColorMappings( void );
 void		R_LightScaleTexture( byte *in, int inwidth, int inheight, qboolean only_gamma );
 void		ResampleTexture( unsigned *in, int inwidth, int inheight, unsigned *out, int outwidth, int outheight );
 void		R_BlendOverTexture( unsigned char *data, const uint32_t pixelCount, const uint32_t l );
-void		R_MipMap( byte *out, byte *in, int width, int height );
-void		R_MipMap2( unsigned* const out, unsigned* const in, int inWidth, int inHeight );
+bool		R_MipMap( byte *out, byte *in, int width, int height );
+bool		R_MipMap2( unsigned* const out, unsigned* const in, int inWidth, int inHeight );
 
 // image
 void		vk_texture_mode( const char *string, const qboolean init );
@@ -1450,13 +1451,8 @@ void		vk_ssao_blend( void );
 void		vk_set_object_name( uint64_t obj, const char *objName, VkDebugReportObjectTypeEXT objType );
 #define		VK_SET_OBJECT_NAME( obj, objName, objType) vk_set_object_name( (uint64_t)( obj ), ( objName ), ( objType ) );
 
-#define VK_CHECK( function_call ) { \
-	VkResult result = function_call; \
-	if ( result < 0 ) \
-		vk_debug( "Vulkan: error %s returned by %s \n", vk_result_string( result ), #function_call ); \
-}
-
 void		vk_debug( const char *msg, ... );
+#include "vk_result_check.h"
 void		R_DebugGraphics( void );
 
 
