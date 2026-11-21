@@ -1250,8 +1250,8 @@ void R_Init( void ) {
 	R_NoiseInit();
 	R_Register();
 
-	max_polys = Q_min( r_maxpolys->integer, DEFAULT_MAX_POLYS );
-	max_polyverts = Q_min( r_maxpolyverts->integer, DEFAULT_MAX_POLYVERTS );
+	max_polys = Q_max( 0, Q_min( r_maxpolys->integer, DEFAULT_MAX_POLYS ) );
+	max_polyverts = Q_max( 0, Q_min( r_maxpolyverts->integer, DEFAULT_MAX_POLYVERTS ) );
 
 	ptr = (byte *)Hunk_Alloc( 
 		sizeof( *backEndData ) + 
@@ -1491,14 +1491,15 @@ Q_EXPORT refexport_t* QDECL GetRefAPI( int apiVersion, refimport_t *rimp ) {
 	static refexport_t re;
 
 	assert( rimp );
+	if (apiVersion != REF_API_VERSION) {
+		rimp->Printf(PRINT_ALL, "Mismatched renderer API: expected %i, got %i\n", REF_API_VERSION, apiVersion);
+		return NULL;
+	}
 	ri = *rimp;
 
 	memset( &re, 0, sizeof( re ) );
 
-	if ( apiVersion != REF_API_VERSION ) {
-		vk_debug("Mismatched REF_API_VERSION: expected %i, got %i\n", REF_API_VERSION, apiVersion );
-		return NULL;
-	}
+
 
 	// the RE_ functions are Renderer Entry points
 
