@@ -382,7 +382,7 @@ void RE_BeginFrame( stereoFrame_t stereoFrame ) {
 
 	ResetGhoul2RenderableSurfaceHeap();
 #ifdef USE_VK_IMGUI
-	if ( vk.active && !ri.VK_IsMinimized() && backEnd.viewParms.targetCube == NULL )
+	if ( vk.active && backEnd.viewParms.targetCube == NULL )
 		vk_imgui_begin_frame();
 #endif
 	backEnd.doneBloom = qfalse;

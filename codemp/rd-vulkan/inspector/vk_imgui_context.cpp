@@ -325,10 +325,8 @@ static void vk_imgui_get_input_state( void )
 	}
 }
 
-void vk_imgui_begin_frame( void )
+static void vk_imgui_poll_sdl_events( void )
 {
-	vk_imgui_get_input_state();
-	
 	if ( imguiGlobal.input_state )
 	{
 		SDL_Event e;
@@ -352,6 +350,12 @@ void vk_imgui_begin_frame( void )
 			}
 		}
 	}
+}
+
+void vk_imgui_begin_frame( void )
+{
+	vk_imgui_get_input_state();
+	vk_imgui_poll_sdl_events();
 
 	if ( ri.VK_IsMinimized() )
 		return;
