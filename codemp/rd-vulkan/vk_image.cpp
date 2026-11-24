@@ -804,8 +804,9 @@ void vk_generate_image_upload_data(image_t* image, byte* data, Image_Upload_Data
 				VK_FORMAT_B4G4R4A4_UNORM_PACK16 :
 				VK_FORMAT_A1R5G5B5_UNORM_PACK16;
 
-		// Keep CPU mip data in RGBA. vk_upload_image_data converts the complete
-		// mip chain to the selected 16-bit GPU format exactly once.
+			// Keep CPU mip data in RGBA. vk_upload_image_data converts the complete
+			// mip chain to the selected 16-bit GPU format exactly once.
+		}
 	}
 
 	upload_data->buffer_size = R_CalcUploadSize(

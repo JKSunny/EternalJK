@@ -162,8 +162,6 @@ typedef unsigned int uvec4_t[4];
 #define LIGHTDEF_USE_LIGHT_VERTEX		0x0004
 #define LIGHTDEF_LIGHTTYPE_MASK			LIGHTDEF_USE_LIGHTMAP | LIGHTDEF_USE_LIGHT_VECTOR | LIGHTDEF_USE_LIGHT_VERTEX
 
-#define BUFFER_OFFSET(i)				((char *)NULL + (i))
-
 #define ByteToFloat(a)					((float)(a) * 1.0f/255.0f)
 #define FloatToByte(a)					(byte)((a) * 255.0f)
 
