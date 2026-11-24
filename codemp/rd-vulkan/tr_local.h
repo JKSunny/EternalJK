@@ -265,6 +265,7 @@ typedef enum
 	IMGFLAG_RGB				= 0x0200,
 	IMGFLAG_COLORSHIFT		= 0x0400,
 	IMGFLAG_STORAGE			= 0x0800,
+	IMGFLAG_TRANSFER_SRC	= 0x1000,
 } imgFlags_t;
 
 #if defined( _WIN32 )
