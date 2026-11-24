@@ -895,12 +895,7 @@ void vk_end_frame( void )
     } else 
 #endif
     if ( vk.cmd->swapchain_image_acquired ) {
-#ifdef VK_CUBEMAP
-        if ( vk.cmd->swapchain_image_acquired )
-#endif
-        {
-            signals[signal_count++] = vk.swapchain_rendering_finished[ vk.cmd->swapchain_image_index ];
-        }
+        signals[signal_count++] = vk.swapchain_rendering_finished[ vk.cmd->swapchain_image_index ];
         waits[wait_count++] = vk.cmd->image_acquired;
 
 #ifdef USE_UPLOAD_QUEUE
