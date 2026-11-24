@@ -50,7 +50,8 @@ void vk_restart_swapchain( const char *funcname )
     vk_destroy_cubemap_prefilter();
 #endif
 
-    vk_select_surface_format( vk.physical_device, vk.surface );
+    if (!vk_select_surface_format( vk.physical_device, vk.surface ))
+        ri.Error(ERR_FATAL, "Vulkan: cannot select surface format during swapchain recreation");
     vk_setup_surface_formats( vk.physical_device );
 
     vk_create_sync_primitives();
@@ -96,9 +97,9 @@ void vk_create_swapchain( VkPhysicalDevice physical_device, VkDevice device,
     qboolean                    mailbox_supported = qfalse;
     qboolean                    immediate_supported = qfalse;
     qboolean                    fifo_relaxed_supported = qfalse;
- 
 
-    VK_CHECK( qvkGetPhysicalDeviceSurfaceCapabilitiesKHR( physical_device, surface, &surface_caps ) );
+
+    VK_REQUIRE_SUCCESS( qvkGetPhysicalDeviceSurfaceCapabilitiesKHR( physical_device, surface, &surface_caps ) );
 
     image_extent = surface_caps.currentExtent;
     if ( image_extent.width == 0xffffffff && image_extent.height == 0xffffffff ) {
@@ -117,11 +118,16 @@ void vk_create_swapchain( VkPhysicalDevice physical_device, VkDevice device,
     vk.swapchainTransferDst = (surface_caps.supportedUsageFlags & VK_IMAGE_USAGE_TRANSFER_DST_BIT) ? qtrue : qfalse;
 
     // determine present mode and swapchain image count
-    VK_CHECK( qvkGetPhysicalDeviceSurfacePresentModesKHR( physical_device, surface, &present_mode_count, NULL ) );
+    VK_REQUIRE_SUCCESS( qvkGetPhysicalDeviceSurfacePresentModesKHR( physical_device, surface, &present_mode_count, NULL ) );
 
     present_modes = (VkPresentModeKHR*)malloc( present_mode_count * sizeof( VkPresentModeKHR ) );
-    //present_modes = (VkPresentModeKHR*)ri.Z_Malloc(present_mode_count * sizeof(VkPresentModeKHR));
-    VK_CHECK( qvkGetPhysicalDeviceSurfacePresentModesKHR( physical_device, surface, &present_mode_count, present_modes ) );
+    if (!present_mode_count || !present_modes)
+        ri.Error(ERR_FATAL, "Vulkan: cannot allocate surface presentation modes");
+    const VkResult modeResult = qvkGetPhysicalDeviceSurfacePresentModesKHR( physical_device, surface, &present_mode_count, present_modes );
+    if (modeResult != VK_SUCCESS) {
+        free(present_modes);
+        VK_REQUIRE_SUCCESS(modeResult);
+    }
 
     ri.Printf( PRINT_ALL, "----- Presentation modes -----\n" );
 
@@ -211,11 +217,16 @@ void vk_create_swapchain( VkPhysicalDevice physical_device, VkDevice device,
     desc.clipped = VK_TRUE;
     desc.oldSwapchain = VK_NULL_HANDLE;
 
-    VK_CHECK( qvkCreateSwapchainKHR( device, &desc, NULL, swapchain ) );
+    VK_REQUIRE_SUCCESS( qvkCreateSwapchainKHR( device, &desc, NULL, swapchain ) );
 
-    VK_CHECK( qvkGetSwapchainImagesKHR( vk.device, vk.swapchain, &vk.swapchain_image_count, NULL ) );
-    vk.swapchain_image_count = MIN(vk.swapchain_image_count, MAX_SWAPCHAIN_IMAGES );
-    VK_CHECK( qvkGetSwapchainImagesKHR( vk.device, vk.swapchain, &vk.swapchain_image_count, vk.swapchain_images ) );
+    uint32_t actualImageCount = 0;
+    VK_REQUIRE_SUCCESS( qvkGetSwapchainImagesKHR( vk.device, vk.swapchain, &actualImageCount, NULL ) );
+    // The driver can allocate more than minImageCount. Truncating this list
+    // does not constrain acquire indices and can index uninitialized handles.
+    if (!actualImageCount || actualImageCount > MAX_SWAPCHAIN_IMAGES)
+        ri.Error(ERR_FATAL, "Vulkan: actual swapchain image count %u exceeds renderer capacity %u", actualImageCount, MAX_SWAPCHAIN_IMAGES);
+    vk.swapchain_image_count = actualImageCount;
+    VK_REQUIRE_SUCCESS( qvkGetSwapchainImagesKHR( vk.device, vk.swapchain, &vk.swapchain_image_count, vk.swapchain_images ) );
 
     for ( i = 0; i < vk.swapchain_image_count; i++ ) {
 
@@ -235,7 +246,7 @@ void vk_create_swapchain( VkPhysicalDevice physical_device, VkDevice device,
         view.subresourceRange.baseArrayLayer = 0;
         view.subresourceRange.layerCount = 1;
 
-        VK_CHECK( qvkCreateImageView( vk.device, &view, NULL, &vk.swapchain_image_views[i] ) );
+        VK_REQUIRE_SUCCESS( qvkCreateImageView( vk.device, &view, NULL, &vk.swapchain_image_views[i] ) );
 
         VK_SET_OBJECT_NAME( vk.swapchain_images[i], va( "swapchain image %i", i ), VK_DEBUG_REPORT_OBJECT_TYPE_IMAGE_EXT );
         VK_SET_OBJECT_NAME( vk.swapchain_image_views[i], va( "swapchain image %i", i ), VK_DEBUG_REPORT_OBJECT_TYPE_IMAGE_VIEW_EXT );
@@ -246,7 +257,7 @@ void vk_create_swapchain( VkPhysicalDevice physical_device, VkDevice device,
 		s.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
 		s.pNext = NULL;
 		s.flags = 0;
-		VK_CHECK( qvkCreateSemaphore( vk.device, &s, NULL, &vk.swapchain_rendering_finished[i] ) );
+		VK_REQUIRE_SUCCESS( qvkCreateSemaphore( vk.device, &s, NULL, &vk.swapchain_rendering_finished[i] ) );
 		VK_SET_OBJECT_NAME( vk.swapchain_rendering_finished[i], va( "swapchain_rendering_finished semaphore %i", i ), VK_DEBUG_REPORT_OBJECT_TYPE_SEMAPHORE_EXT );
 	}
 #if 0
