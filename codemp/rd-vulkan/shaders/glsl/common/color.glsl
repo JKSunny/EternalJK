@@ -21,22 +21,214 @@
 #define AGEN_LIGHTING_SPECULAR			6
 #define AGEN_PORTAL						8
 
-#if defined(SHADER_FRAG) && defined(USE_VBO_MODEL)
-	bool needsShading( in int rgbType )
-	{
-		return rgbType >= CGEN_LIGHTING_DIFFUSE &&
-			   rgbType != CGEN_FOG &&
-			   rgbType != CGEN_CONST &&
-			   rgbType != CGEN_LIGHTMAPSTYLE;
-	}
+#if defined(SHADER_FRAG)
+    #if defined(SHADER_BASE_COLOR)
+        void CalcBaseColors( out vec4 color0, out vec4 color1, out vec4 color2, 
+                             out vec3 diffuse0, out vec3 diffuse1, out vec3 diffuse2, out vec4 base )
+        {
+            vec4 texel0, texel1, texel2;
 
-	float CalcLightAttenuation(float point, float normDist)
-	{
-		// zero light at 1.0, approximating q3 style
-		// also don't attenuate directional light
-		float attenuation = ( 0.5 * normDist - 1.5 ) * point + 1.0;
-		return clamp( attenuation, 0.0, 1.0 );
-	}
+            texel0 = texture(texture0, frag_tex_coord0);
+            diffuse0 = texel0.rgb;
+
+			#if defined(USE_TX1)
+				texel1 = texture(texture1, frag_tex_coord1);
+				diffuse1 = texel1.rgb;
+			#endif
+
+			#if defined(USE_TX2)
+				texel2 = texture(texture2, frag_tex_coord2);
+				diffuse2 = texel2.rgb;
+			#endif
+
+			#ifdef USE_CL0_IDENT
+				color0 = texel0 * vec4( identity_color );
+			#else
+				color0 = texel0* frag_color0;
+			#endif
+
+			#if defined(USE_TX2)
+				#ifdef USE_CL2
+					// soecial blend modes for non-identity colors
+					if ( tex_mode == 1 || tex_mode == 2 )
+					{
+						// add
+						color1 = texel1 * frag_color1;
+						color2 = texel2 * frag_color2;
+
+						base = vec4( color0.rgb + color1.rgb + color2.rgb, color0.a * color1.a * color2.a );
+					}
+					else if ( tex_mode == 3 )
+					{
+						// modulate by alpha
+						color1 = texel1 * frag_color1;
+						color2 = texel2 * frag_color2;
+
+						color0 *= color0.a;
+						color1 *= color1.a;
+						color2 *= color2.a;
+						base = vec4( color0.rgb + color1.rgb + color2.rgb, color0.a * color1.a * color2.a );
+					}
+					else if ( tex_mode == 4 )
+					{
+						// modulate by 1.0-alpha
+						color1 = texel1 * frag_color1;
+						color2 = texel2 * frag_color2;
+
+						color0 *= 1.0-color0.a;
+						color1 *= 1.0-color1.a;
+						color2 *= 1.0-color2.a;
+						base = vec4( color0.rgb + color1.rgb + color2.rgb, color0.a * color1.a * color2.a );
+					}
+					else if ( tex_mode == 5 )
+					{
+						// mix by src alpha
+						color1 = texel1 * frag_color1;
+						color2 = texel2 * frag_color2;
+
+						//base = mix( color0, color1, color1.a );
+						//base = mix( base, color2, color2.a );
+						base = mix( mix( color0, color1, color1.a ), color2, color2.a );
+					}
+					else if ( tex_mode == 6 )
+					{
+						// mix by 1-src alpha
+						color1 = texel1 * frag_color1;
+						color2 = texel2 * frag_color2;
+
+						//base = mix( color1, color0, color1.a );
+						//base = mix( color2, base, color2.a );
+						base = mix( color2, mix( color1, color0, color1.a ), color2.a );
+					}
+					else if ( tex_mode == 7 ) // 0 + 2x GLS_DSTBLEND_SRC_ALPHA | GLS_SRCBLEND_DST_COLOR
+					{
+						color1 = texel1 * frag_color1;
+						color2 = texel2 * frag_color2;
+
+						base = (color2 + color2.a) * (color1 + color1.a) * color0;
+					}
+					else
+					{
+						color1 = texel1 * frag_color1;
+						color2 = texel2 * frag_color2;
+						base = color0 * color1 * color2;
+					}
+				#else
+					// triple-texture blending
+					if ( tex_mode == 1 )
+					{
+						// add (identity)
+						color1 = texel1;
+						color2 = texel2;
+						base = vec4(color0.rgb + color1.rgb + color2.rgb, color0.a * color1.a * color2.a);
+					}
+					else if ( tex_mode == 2 )
+					{
+						// add
+						color1 = texel1 * frag_color0;
+						color2 = texel2 * frag_color0;
+						base = vec4(color0.rgb + color1.rgb + color2.rgb, color0.a * color1.a * color2.a);
+					}
+					else
+					{
+						// default case, modulate
+						color1 = texel1;
+						color2 = texel2;
+						base = color0 * color1 * color2;
+					}
+				#endif 
+			#elif defined(USE_TX1)
+				#ifdef USE_CL1
+					// soecial blend modes for non-identity colors
+					if ( tex_mode == 1 || tex_mode == 2 )
+					{
+						// add
+						color1 = texel1 * frag_color1;
+						base = vec4( color0.rgb + color1.rgb, color0.a * color1.a );
+					}
+					else if ( tex_mode == 3 ) // 2x GLS_DSTBLEND_ONE | GLS_SRCBLEND_SRC_ALPHA
+					{
+						// modulate by alpha
+						color1 = texel1 * frag_color1;
+						color0 *= color0.a;
+						color1 *= color1.a;
+						base = vec4( color0.rgb + color1.rgb, color0.a * color1.a );
+					}
+					else if ( tex_mode == 4 ) // 2x GLS_DSTBLEND_ONE | GLS_SRCBLEND_ONE_MINUS_SRC_ALPHA
+					{
+						// modulate by 1.0-alpha
+						color1 = texel1 * frag_color1;
+						color0 *= 1.0-color0.a;
+						color1 *= 1.0-color1.a;
+						base = vec4( color0.rgb + color1.rgb, color0.a * color1.a );
+					}
+					else if ( tex_mode == 5 ) // 0 + GLS_DSTBLEND_ONE_MINUS_SRC_ALPHA | GLS_SRCBLEND_SRC_ALPHA
+					{
+						// mix by src alpha
+						color1 = texel1 * frag_color1;
+						base = mix( color0, color1, color1.a );
+					}
+					else if ( tex_mode == 6 ) // 0 + GLS_DSTBLEND_SRC_ALPHA | GLS_SRCBLEND_ONE_MINUS_SRC_ALPHA
+					{
+						// mix by 1-src alpha
+						color1 = texel1 * frag_color1;
+						base = mix( color1, color0, color1.a );
+					}
+					else if ( tex_mode == 7 ) // 0 + GLS_DSTBLEND_SRC_ALPHA | GLS_SRCBLEND_DST_COLOR
+					{
+						// modulate color1 by color0
+						// moduleta color0 by color1.alpha
+						color1 = texel1 * frag_color1;
+						base = (color1 + color1.a) * color0;
+					}
+					else
+					{
+						// default case, modulate
+						color1 = texel1 * frag_color1;
+						base = color0 * color1;
+					}
+				#else
+					// double-texture blending
+					if ( tex_mode == 1 )
+					{
+						// add (identity)
+						color1 = texel1;
+						base = vec4(color0.rgb + color1.rgb, color0.a * color1.a);
+					}
+					else if ( tex_mode == 2 )
+					{
+						// add
+						color1 = texel1 * frag_color0;
+						base = vec4(color0.rgb + color1.rgb, color0.a * color1.a);
+					}
+					else // default case
+					{
+						// modulate
+						color1 = texel1;
+						base = color0 * color1;
+					}
+				#endif // !USE_CL1
+			#endif // !USE_TX1
+		}
+	#endif
+
+	#if defined(USE_VBO_MODEL)
+		bool needsShading( in int rgbType )
+		{
+			return rgbType >= CGEN_LIGHTING_DIFFUSE &&
+				   rgbType != CGEN_FOG &&
+				   rgbType != CGEN_CONST &&
+				   rgbType != CGEN_LIGHTMAPSTYLE;
+		}
+
+		float CalcLightAttenuation(float point, float normDist)
+		{
+			// zero light at 1.0, approximating q3 style
+			// also don't attenuate directional light
+			float attenuation = ( 0.5 * normDist - 1.5 ) * point + 1.0;
+			return clamp( attenuation, 0.0, 1.0 );
+		}
+	#endif
 #endif
 
 #if defined(SHADER_VERT) && defined(USE_VBO_MODEL)

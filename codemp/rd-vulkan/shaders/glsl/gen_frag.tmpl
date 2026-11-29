@@ -106,6 +106,7 @@ layout (constant_id = 9) const float identity_color = 1.0;
 #endif
 
 #define SHADER_FRAG
+#define SHADER_BASE_COLOR
 #include "common/utils.glsl"
 #include "common/fog.glsl"
 #include "common/color.glsl"
@@ -134,181 +135,15 @@ layout (constant_id = 9) const float identity_color = 1.0;
 #endif
 
 void main() {
+	vec4 color0, color1, color2, base;
+    vec3 diffuse0, diffuse1, diffuse2;
+
 	vec4 diffuse;
 	float attenuation;
 	vec3 viewDir, lightColor, ambientColor;
 	vec3 L, N, E;
 
-#ifdef USE_CL0_IDENT
-	vec4 color0 = texture(texture0, frag_tex_coord0) * vec4( identity_color );
-#else
-	vec4 color0 = texture(texture0, frag_tex_coord0) * frag_color0;
-#endif
-
-	vec4 base;
-
-#if defined (USE_TX2)
-#ifdef USE_CL2
-	// soecial blend modes for non-identity colors
-	if ( tex_mode == 1 || tex_mode == 2 )
-	{
-		// add
-		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color1;
-		vec4 color2 = texture(texture2, frag_tex_coord2) * frag_color2;
-
-		base = vec4( color0.rgb + color1.rgb + color2.rgb, color0.a * color1.a * color2.a );
-	}
-	else if ( tex_mode == 3 )
-	{
-		// modulate by alpha
-		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color1;
-		vec4 color2 = texture(texture2, frag_tex_coord2) * frag_color2;
-
-		color0 *= color0.a;
-		color1 *= color1.a;
-		color2 *= color2.a;
-		base = vec4( color0.rgb + color1.rgb + color2.rgb, color0.a * color1.a * color2.a );
-	}
-	else if ( tex_mode == 4 )
-	{
-		// modulate by 1.0-alpha
-		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color1;
-		vec4 color2 = texture(texture2, frag_tex_coord2) * frag_color2;
-
-		color0 *= 1.0-color0.a;
-		color1 *= 1.0-color1.a;
-		color2 *= 1.0-color2.a;
-		base = vec4( color0.rgb + color1.rgb + color2.rgb, color0.a * color1.a * color2.a );
-	}
-	else if ( tex_mode == 5 )
-	{
-		// mix by src alpha
-		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color1;
-		vec4 color2 = texture(texture2, frag_tex_coord2) * frag_color2;
-
-		//base = mix( color0, color1, color1.a );
-		//base = mix( base, color2, color2.a );
-		base = mix( mix( color0, color1, color1.a ), color2, color2.a );
-	}
-	else if ( tex_mode == 6 )
-	{
-		// mix by 1-src alpha
-		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color1;
-		vec4 color2 = texture(texture2, frag_tex_coord2) * frag_color2;
-
-		//base = mix( color1, color0, color1.a );
-		//base = mix( color2, base, color2.a );
-		base = mix( color2, mix( color1, color0, color1.a ), color2.a );
-	}
-	else if ( tex_mode == 7 ) // 0 + 2x GLS_DSTBLEND_SRC_ALPHA | GLS_SRCBLEND_DST_COLOR
-	{
-		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color1;
-		vec4 color2 = texture(texture2, frag_tex_coord2) * frag_color2;
-
-		base = (color2 + color2.a) * (color1 + color1.a) * color0;
-	}
-	else
-	{
-		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color1;
-		vec4 color2 = texture(texture2, frag_tex_coord2) * frag_color2;
-		base = color0 * color1 * color2;
-	}
-#else
-	// triple-texture blending
-	if ( tex_mode == 1 )
-	{
-		// add (identity)
-		vec4 color1 = texture(texture1, frag_tex_coord1);
-		vec4 color2 = texture(texture2, frag_tex_coord2);
-		base = vec4(color0.rgb + color1.rgb + color2.rgb, color0.a * color1.a * color2.a);
-	}
-	else if ( tex_mode == 2 )
-	{
-		// add
-		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color0;
-		vec4 color2 = texture(texture2, frag_tex_coord2) * frag_color0;
-		base = vec4(color0.rgb + color1.rgb + color2.rgb, color0.a * color1.a * color2.a);
-	}
-	else
-	{
-		// default case, modulate
-		vec4 color1 = texture(texture1, frag_tex_coord1);
-		vec4 color2 = texture(texture2, frag_tex_coord2);
-		base = color0 * color1 * color2;
-	}
-#endif // !USE_TX2
-#elif defined(USE_TX1)
-#ifdef USE_CL1
-	// soecial blend modes for non-identity colors
-	if ( tex_mode == 1 || tex_mode == 2 )
-	{
-		// add
-		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color1;
-		base = vec4( color0.rgb + color1.rgb, color0.a * color1.a );
-	}
-	else if ( tex_mode == 3 ) // 2x GLS_DSTBLEND_ONE | GLS_SRCBLEND_SRC_ALPHA
-	{
-		// modulate by alpha
-		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color1;
-		color0 *= color0.a;
-		color1 *= color1.a;
-		base = vec4( color0.rgb + color1.rgb, color0.a * color1.a );
-	}
-	else if ( tex_mode == 4 ) // 2x GLS_DSTBLEND_ONE | GLS_SRCBLEND_ONE_MINUS_SRC_ALPHA
-	{
-		// modulate by 1.0-alpha
-		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color1;
-		color0 *= 1.0-color0.a;
-		color1 *= 1.0-color1.a;
-		base = vec4( color0.rgb + color1.rgb, color0.a * color1.a );
-	}
-	else if ( tex_mode == 5 ) // 0 + GLS_DSTBLEND_ONE_MINUS_SRC_ALPHA | GLS_SRCBLEND_SRC_ALPHA
-	{
-		// mix by src alpha
-		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color1;
-		base = mix( color0, color1, color1.a );
-	}
-	else if ( tex_mode == 6 ) // 0 + GLS_DSTBLEND_SRC_ALPHA | GLS_SRCBLEND_ONE_MINUS_SRC_ALPHA
-	{
-		// mix by 1-src alpha
-		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color1;
-		base = mix( color1, color0, color1.a );
-	}
-	else if ( tex_mode == 7 ) // 0 + GLS_DSTBLEND_SRC_ALPHA | GLS_SRCBLEND_DST_COLOR
-	{
-		// modulate color1 by color0
-		// moduleta color0 by color1.alpha
-		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color1;
-		base = (color1 + color1.a) * color0;
-	}
-	else
-	{
-		// default case, modulate
-		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color1;
-		base = color0 * color1;
-	}
-#else
-	// double-texture blending
-	if ( tex_mode == 1 )
-	{
-		// add (identity)
-		vec4 color1 = texture(texture1, frag_tex_coord1);
-		base = vec4(color0.rgb + color1.rgb, color0.a * color1.a);
-	}
-	else if ( tex_mode == 2 )
-	{
-		// add
-		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color0;
-		base = vec4(color0.rgb + color1.rgb, color0.a * color1.a);
-	}
-	else // default case
-	{
-		// modulate
-		vec4 color1 = texture(texture1, frag_tex_coord1);
-		base = color0 * color1;
-	}
-#endif // !USE_CL1
-#endif // !USE_TX1
+	CalcBaseColors(color0, color1, color2, diffuse0, diffuse1, diffuse2, base);
 
 #ifdef USE_ATEST
 	if (alpha_to_coverage != 0) {
