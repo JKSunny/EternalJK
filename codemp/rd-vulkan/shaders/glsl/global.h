@@ -5,6 +5,7 @@
 	#define GLSL
     #define USE_VK_PBR
     #define USE_VK_IMGUI
+    #define USE_RTX  
 #endif
 
 #ifdef GLSL
@@ -87,6 +88,12 @@
     #define PAD1(n)
     #define PAD2(n)
     #define PAD3(n)
+
+    #ifdef USE_RTX
+        #define BOOL(n)		bool n;
+        #define uint32_t	uint
+        #define MAX_LIGHT_STYLES 64
+    #endif
 #else
     #define STRUCT(content, name) typedef struct { content } name;
     #define INT(n)		int32_t n;
@@ -105,6 +112,11 @@
     #define PAD1(n)     int n;
     #define PAD2(n)     vec2_t n;
     #define PAD3(n)     vec3_t n;
+
+    #ifdef USE_RTX
+        #define MAT4X3(n)	float n[12];
+        #define BOOL(n)		unsigned int n;
+    #endif
 #endif
 
 // readback
@@ -325,4 +337,6 @@ STRUCT (
 , vkLightGridSample_t )
 #endif
 
-#undef STRUCT
+#if !defined(GLSL) && !defined(USE_RTX)
+    #undef STRUCT
+#endif
