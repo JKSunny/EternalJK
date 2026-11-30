@@ -12,14 +12,14 @@ if exist %bh% (
 )
 
 if not exist %bh% (
-    cl.exe /EHsc /nologo /Fe%tools_dir%\ /Fo%tools_dir%\ %bh_cpp%
+    cl.exe /std:c++17 /EHsc /nologo /Fe%tools_dir%\ /Fo%tools_dir%\ %bh_cpp%
 )
 
 set glsl=glsl\\
 set cl=%VULKAN_SDK%\Bin\glslangValidator.exe
 ::set cl=%tools_dir%\glslang\bin\glslangValidator.exe
-set outf=+spirv\shader_data.c
-set outfb=+spirv\shader_binding.c
+set outf=spirv\shader_data.c
+set outfb=spirv\shader_binding.c
 
 "%bh%" "%glsl%" "%cl%" "%outf%" "%outfb%"
 
