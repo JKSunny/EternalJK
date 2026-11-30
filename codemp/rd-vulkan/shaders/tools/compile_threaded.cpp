@@ -10,70 +10,94 @@ pre-compiles .vert, .frag, .geom and .tmpl.
             - shaders/spirv/shader_binding.c
 */
 
-#include <windows.h>
-#include <process.h>            // _beginthreadex
-#include <string>               // std::string
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <cerrno>
+#include <atomic>
+#include <string>
 #include <vector>
-#include <cstdio>               // printf, fprintf
-#include <cstdlib>              // system, getenv
-#include <cstring>              // strcpy, strcat
-#include <io.h>                 // _findfirst, _findnext
-#include <direct.h>             // _mkdir
-#include <iostream>
+#include <thread>
+#include <filesystem>
+#include <fstream>
+#include <sstream>
+#include <algorithm>
+#include <initializer_list>
+#include <system_error>
 
-#define MAX_TASKS 1500
-#define MAX_THREADS 16 
+#ifdef _WIN32
+    #include <process.h>            // _spawnvp
+    #include <cstdlib>              // _P_WAIT
+#else
+    #include <unistd.h>             // fork, execvp
+    #include <sys/wait.h>           // waitpid
+#endif
 
-#define ARRAY_LEN( x ) ( sizeof( x ) / sizeof( *(x) ) )
+#define MAX_TASKS   1500
+#define MAX_THREADS 16
+
+#define ARRAY_LEN(x) (sizeof(x) / sizeof(*(x)))
+
+namespace fs = std::filesystem;
+
+// -----------------------------------------------------------------------------
+// Structures
+// -----------------------------------------------------------------------------
 
 typedef struct {
-    char            c_var_name[MAX_PATH];       // variable name
-    char            c_binding_name[MAX_PATH];   // binding array structure
-    int             size;                       // length/size of spirv bytes
-    unsigned char   *data;                      // shader data
+    std::string             c_var_name;
+    std::string             c_binding_name;
+    std::vector<unsigned char> data;
 } spirvOut;
 
-spirvOut output_shaders[MAX_TASKS];
-
 typedef struct {
-    int     index;
-    char    input_file[MAX_PATH];
-    char    output_var_name[128];
-    char    output_binding_name[128];
-    char    spirv_out[MAX_PATH];
-    char    stage[8];
-    char    output_file[MAX_PATH];
-    char    defines[256]; 
+    uint32_t    index;
+    std::string input_file;
+    std::string output_var_name;
+    std::string output_binding_name;
+    std::string spirv_out;
+    std::string stage;
+    std::string defines;
 } ShaderTask;
 
 typedef struct {
-    std::string env_path;
     std::string base_path;
 } compiler_data_t;
 
-ShaderTask tasks[MAX_TASKS];
-HANDLE threads[MAX_THREADS];
+// -----------------------------------------------------------------------------
+// Globals
+// -----------------------------------------------------------------------------
 
-static uint32_t task_count          = 0;
-static uint32_t thread_count        = 0;
-static uint32_t bind_shaders_count  = 0;
-static uint32_t failed_count        = 0;
+static spirvOut output_shaders[MAX_TASKS];
+static ShaderTask tasks[MAX_TASKS];
 
-static std::string glsl_root_path;
+static std::vector<std::thread> threads;
+
+static uint32_t task_count         = 0;
+static uint32_t bind_shaders_count = 0;
+
+static std::atomic<uint32_t> failed_count{0};
+
+static bool task_limit_reached = false;
+
+static fs::path glsl_root_path;
 static std::string glsl_lang_validator;
-static std::string out_data_path;
-static std::string out_bindings_path;
+static fs::path out_data_path;
+static fs::path out_bindings_path;
 
 static compiler_data_t compiler;
 
-std::string join_flags( std::initializer_list<const char*> flags ) 
+// -----------------------------------------------------------------------------
+// Helpers
+// -----------------------------------------------------------------------------
+
+static std::string join_flags(std::initializer_list<const char*> flags)
 {
     std::string result;
 
-    for ( auto f : flags ) 
-    {
-        if ( f && *f ) 
-        {
+    for (const auto* f : flags) {
+        if (f && *f) {
             result += f;
             result += " ";
         }
@@ -82,121 +106,301 @@ std::string join_flags( std::initializer_list<const char*> flags )
     return result;
 }
 
-std::string join_indexes( std::string object, std::initializer_list<uint32_t> flags ) 
+static std::string join_indexes(
+    std::string object,
+    std::initializer_list<uint32_t> flags)
 {
-    std::string result = object;
-    for (int f : flags) {
+    std::string result = std::move(object);
+
+    for (uint32_t f : flags)
         result += "[" + std::to_string(f) + "]";
-    }
+
     return result;
 }
 
-static std::string create_compiler_cmd( ShaderTask* task, bool silent = true) 
+// -----------------------------------------------------------------------------
+// Process execution
+// -----------------------------------------------------------------------------
+
+/*
+    Launches a process without invoking a shell.
+
+    Windows: _spawnvp
+    Linux:   fork + execvp
+
+    Returns:
+        0       Success
+        != 0    Process failure
+*/
+
+static int run_process(const std::vector<std::string>& args)
 {
-    char cmd[1024];
+    if (args.empty())
+        return -1;
 
-    const char *silent_flag = silent ? "-s " : "";
+#ifdef _WIN32
 
-    snprintf(cmd, sizeof(cmd), "\"%s\" %s -S %s -V -o %s %s %s",
-        compiler.base_path.c_str(),
-        silent_flag,
-        task->stage,
-        task->spirv_out,
-        task->input_file,
-        task->defines
+    std::vector<const char*> argv;
+    argv.reserve(args.size() + 1);
+
+    for (const auto& arg : args)
+        argv.push_back(arg.c_str());
+
+    argv.push_back(nullptr);
+
+    intptr_t result = _spawnvp(
+        _P_WAIT,
+        argv[0],
+        argv.data()
     );
 
-    return std::string( cmd );
+    if (result == -1)
+        return -1;
+
+    return static_cast<int>(result);
+
+#else
+
+    std::vector<char*> argv;
+    argv.reserve(args.size() + 1);
+
+    for (const auto& arg : args)
+        argv.push_back(const_cast<char*>(arg.c_str()));
+
+    argv.push_back(nullptr);
+
+    pid_t pid = fork();
+
+    if (pid < 0) {
+        perror("fork");
+        return -1;
+    }
+
+    if (pid == 0) {
+        execvp(argv[0], argv.data());
+
+        perror("execvp");
+        _exit(127);
+    }
+
+    int status = 0;
+
+    while (waitpid(pid, &status, 0) < 0) {
+        if (errno == EINTR)
+            continue;
+
+        perror("waitpid");
+        return -1;
+    }
+
+    if (WIFEXITED(status))
+        return WEXITSTATUS(status);
+
+    if (WIFSIGNALED(status))
+        return 128 + WTERMSIG(status);
+
+    return -1;
+
+#endif
 }
 
-unsigned __stdcall compile_shader_thread( void* arg ) 
+// -----------------------------------------------------------------------------
+// GLSL compiler
+// -----------------------------------------------------------------------------
+
+static bool set_glsl_spirv_compiler_env( std::string compiler_path )
 {
-    ShaderTask* task = (ShaderTask*)arg;
-
-    printf("%s = %s\n", task->output_binding_name, task->output_var_name );
-    //printf("cmd: %s\n\n", cmd, task->output_array_name );
-
-    // https://github.com/KhronosGroup/glslang/issues/1059 - like to use stdout ..
-    int result = system( create_compiler_cmd( task ).c_str() );
-    if (result != 0) {
-        std::string cmd = create_compiler_cmd( task, false );
-
-        fprintf(stderr, "[Thread] Failed to compile %s: %s\n", task->input_file, task->output_var_name);
-        fprintf(stderr, "cmd: %s\n\n", cmd.c_str() );
-        // re-run the command, not silent to get compiler error
-        system( cmd.c_str() );
-
-        failed_count++;
-        return 1;
+    if ( compiler_path.empty() ) {
+        fprintf(stderr, "Error: compiler path is empty\n");
+        return false;
     }
 
-    // load SPIR-V file to memory
-    FILE *f_in = fopen(task->spirv_out, "rb");
-    if (!f_in) {
-        fprintf(stderr, "Could not open SPIR-V file: %s\n", task->spirv_out);
-        return 1;
+    // Expand Windows-style environment variables: %VULKAN_SDK%.
+    size_t start = compiler_path.find('%');
+
+    if ( start != std::string::npos ) 
+    {
+        size_t end = compiler_path.find('%', start + 1);
+
+        if ( end != std::string::npos && start < end ) {
+            const std::string var_name =
+                compiler_path.substr(start + 1, end - start - 1);
+
+            const char* env_value = std::getenv(var_name.c_str());
+
+            if (!env_value) {
+                fprintf(stderr, "Environment variable %s is not set!\n", var_name.c_str());
+
+                return false;
+            }
+
+            compiler_path = std::string(env_value) + compiler_path.substr(end + 1);
+        }
     }
 
-    fseek(f_in, 0, SEEK_END);
-    long file_size = ftell(f_in);
-    fseek(f_in, 0, SEEK_SET);
+    compiler.base_path = std::move(compiler_path);
 
-    unsigned char *shader_data = (unsigned char*)malloc(file_size);
-    if (!shader_data) {
-        fprintf(stderr, "Failed to allocate memory for shader data.\n");
-        fclose(f_in);
-        return 1;
+    return true;
+}
+
+static std::vector<std::string> create_compiler_args( const ShaderTask* task, bool silent = true )
+{
+    std::vector<std::string> args;
+
+    args.push_back(compiler.base_path);
+
+    if (silent)
+        args.push_back("-s");
+
+    args.push_back("-S");
+    args.push_back(task->stage);
+
+    args.push_back("-V");
+
+    args.push_back("-o");
+    args.push_back(task->spirv_out);
+
+    args.push_back(task->input_file);
+
+    // Convert defines string into individual arguments.
+    std::istringstream stream(task->defines);
+    std::string define;
+
+    while (stream >> define)
+        args.push_back(define);
+
+    return args;
+}
+
+static int compile_shader( const ShaderTask* task )
+{
+    int result = run_process(create_compiler_args(task));
+
+    if ( result != 0 ) 
+    {
+        fprintf(stderr, "\033[31m[Thread] Failed to compile %s: %s\n", task->input_file.c_str(), task->output_var_name.c_str());
+
+        // Re-run without silent flag to display compiler errors.
+        //fprintf(stderr, "Compiler output:\n");
+
+        result = run_process(create_compiler_args(task, false));
+
+        fprintf(stderr, "\033[0m");
+
+        return result == 0 ? 0 : -1;
     }
-
-    fread(shader_data, 1, file_size, f_in);
-    fclose(f_in);
-
-    // store shader data to output list
-    spirvOut *output = &output_shaders[task->index];
-    output->size = file_size;
-    output->data = shader_data;
-    snprintf(output->c_var_name, MAX_PATH, "%s", task->output_var_name);
-    snprintf(output->c_binding_name, sizeof(output->c_binding_name), "%s", task->output_binding_name);
-
-    // remove temp SPIR-V file
-    remove(task->spirv_out);
 
     return 0;
 }
 
-static void create_shader_task( const char *f_name, const char *stage, const char *out_var, const char *out_binding, const char *defines ) 
+// -----------------------------------------------------------------------------
+// Thread management
+// -----------------------------------------------------------------------------
+static void wait_for_threads()
 {
-    // wait for thread queue before adding new task if thread pool is overflowing
-    if ( thread_count >= MAX_THREADS ) {
-        WaitForMultipleObjects(thread_count, threads, TRUE, INFINITE);
-
-        for ( int j = 0; j < thread_count; ++j )
-            CloseHandle(threads[j]);
-
-        thread_count = 0; // reset thread count after processing
+    for (auto& thread : threads) {
+        if (thread.joinable())
+            thread.join();
     }
 
-    ShaderTask *t = &tasks[task_count];
-    t->index = task_count;
-
-    snprintf(t->input_file, MAX_PATH, "%s\\%s", glsl_root_path.c_str(), f_name);
-    snprintf(t->spirv_out, MAX_PATH, "spirv\\tmp_%d.spv", task_count + 1);
-    snprintf(t->stage, 8, "%s", stage);
-    snprintf(t->output_var_name, MAX_PATH, "%s", out_var);
-
-    if ( out_binding ) 
-    {
-        snprintf(t->output_binding_name, MAX_PATH, "%s", out_binding);
-        bind_shaders_count++;
-    }
-    else
-        t->output_binding_name[0] = '\0';
-
-    snprintf(t->defines, sizeof(t->defines), "%s", defines);
-
-    threads[thread_count++] = (HANDLE)_beginthreadex(NULL, 0, compile_shader_thread, t, 0, NULL);
-    task_count++;
+    threads.clear();
 }
+
+static void compile_shader_thread(ShaderTask* task)
+{
+    printf("%s = %s\n", task->output_binding_name.c_str(), task->output_var_name.c_str());
+
+    bool success = false;
+
+    if (compile_shader(task) == 0) {
+        std::ifstream file(task->spirv_out, std::ios::binary | std::ios::ate);
+
+        if (file) {
+            std::streamsize file_size = file.tellg();
+
+            if (file_size > 0) {
+                file.seekg(0, std::ios::beg);
+                std::vector<unsigned char> shader_data(static_cast<size_t>(file_size));
+
+                if (file.read(reinterpret_cast<char*>(shader_data.data()), file_size)) {
+                    spirvOut* output = &output_shaders[task->index];
+                    output->data = std::move(shader_data);
+                    output->c_var_name = task->output_var_name;
+                    output->c_binding_name = task->output_binding_name;
+                    success = true;
+                }
+                else {
+                    fprintf(stderr, "Failed to read SPIR-V file: %s\n", task->spirv_out.c_str());
+                }
+            }
+            else {
+                fprintf(stderr, "Invalid SPIR-V file size: %s\n", task->spirv_out.c_str());
+            }
+        }
+        else {
+            fprintf(stderr, "Could not open SPIR-V file: %s\n", task->spirv_out.c_str());
+        }
+    }
+
+    if (!success)
+        ++failed_count;
+
+    std::error_code ec;
+    fs::remove(task->spirv_out, ec);
+
+    if (ec)
+        fprintf(stderr, "Could not remove temporary SPIR-V file %s: %s\n", task->spirv_out.c_str(), ec.message().c_str());
+}
+
+// -----------------------------------------------------------------------------
+// Task creation
+// -----------------------------------------------------------------------------
+
+static void create_shader_task(
+    const std::string& f_name,
+    const char* stage,
+    const char* out_var,
+    const char* out_binding,
+    const char* defines)
+{
+    if (task_count >= MAX_TASKS) {
+        if (!task_limit_reached)
+            fprintf(stderr, "Maximum shader task count reached!\n");
+
+        task_limit_reached = true;
+        return;
+    }
+
+    if (threads.size() >= MAX_THREADS)
+        wait_for_threads();
+
+    ShaderTask* task = &tasks[task_count];
+
+    task->index = task_count;
+    task->input_file = (glsl_root_path / f_name).string();
+    task->spirv_out = (fs::path("spirv") /
+        ("tmp_" + std::to_string(task_count + 1) + ".spv")).string();
+
+    task->stage = stage;
+    task->output_var_name = out_var;
+    task->defines = defines ? defines : "";
+
+    if (out_binding) {
+        task->output_binding_name = out_binding;
+        ++bind_shaders_count;
+    }
+    else {
+        task->output_binding_name.clear();
+    }
+
+    threads.emplace_back(compile_shader_thread, task);
+
+    ++task_count;
+}
+
+// -----------------------------------------------------------------------------
+// Shader compiler
+// -----------------------------------------------------------------------------
 
 static void compile_and_convert_template_shaders( void )
 {
@@ -371,37 +575,38 @@ static void compile_and_convert_template_shaders( void )
 
 static void compile_and_convert_individual_shaders( void )
 {
-    const char *stages[] = { "vert", "frag", "geom" };
-    const char *stage_exts[] = { ".vert", ".frag", ".geom" };
+    const char *stages[] = { "vert", "frag", "geom", "comp" };
+    const char *stage_exts[] = { ".vert", ".frag", ".geom", ".comp" };
 
-    char find_pattern[256];
-    struct _finddata_t f;
-    intptr_t handle;
+    std::error_code ec;
 
-    char input_file[256], cmd[512], array_name[128];
+    if (!fs::exists(glsl_root_path, ec) || !fs::is_directory(glsl_root_path, ec)) {
+        fprintf(stderr, "GLSL directory does not exist: %s\n", glsl_root_path.string().c_str() );
 
-    for (int i = 0; i < 3; ++i) {
-        snprintf(find_pattern, sizeof(find_pattern), "%s\\*%s", glsl_root_path.c_str(), stage_exts[i]);
-        handle = _findfirst(find_pattern, &f);
+        ++failed_count;
+        return;
+    }
 
-        if (handle == -1) continue;
+    // Collect files first to ensure deterministic ordering.
+    std::vector<fs::path> files;
 
-        do {
-            char base_name[256];
-            strncpy(base_name, f.name, sizeof(base_name));
-            base_name[sizeof(base_name) - 1] = '\0';
+    for (const auto& entry : fs::directory_iterator(glsl_root_path)) {
+        if (entry.is_regular_file())
+            files.push_back(entry.path());
+    }
 
-            // remove stage extension from base_name
-            char *ext = strstr(base_name, stage_exts[i]);
-            if (ext) *ext = '\0'; // truncate the string at the extension
+    std::sort(files.begin(), files.end());
 
-            char out_var[256];
-            snprintf(out_var, sizeof(out_var), "%s_%s_spv", base_name, stages[i]);
-            create_shader_task( f.name, stages[i], out_var, NULL, "" );
+    for (size_t i = 0; i < ARRAY_LEN(stages); ++i) {
+        for (const auto& file : files) {
+            if (file.extension() != stage_exts[i])
+                continue;
 
-        } while (_findnext(handle, &f) == 0);
+            const std::string base_name = file.stem().string();
+            const std::string out_var   = base_name + "_" + stages[i] + "_spv";
 
-        _findclose(handle);
+            create_shader_task( file.filename().string(), stages[i], out_var.c_str(), nullptr, "");
+        }
     }
 }
 
@@ -410,22 +615,17 @@ static void compile_and_convert_shaders( void )
     compile_and_convert_individual_shaders();
     compile_and_convert_template_shaders();
 
-    // wait for remaining threads to finish if any
-    if (thread_count > 0) 
-    {
-        uint32_t i;
-        WaitForMultipleObjects(thread_count, threads, TRUE, INFINITE);
-
-        for ( i = 0; i < thread_count; ++i )
-            CloseHandle(threads[i]);
-
-        thread_count = 0;
-    }
+    wait_for_threads();
 }
 
-static void write_all_shaders_to_file( const char *out_file ) 
+// -----------------------------------------------------------------------------
+// Write shader data
+// -----------------------------------------------------------------------------
+
+static void write_all_shaders_to_file( const char *out_file )
 {
-    uint32_t i, j;
+    uint32_t i, written_count;
+    size_t j;
     spirvOut *output;
     FILE *f_out;
 
@@ -436,39 +636,44 @@ static void write_all_shaders_to_file( const char *out_file )
         return;
     }
 
-    const int line_length = 16;
+    const size_t line_length = 16;
+    written_count = 0;
 
     for ( i = 0; i < task_count; ++i )
     {
         output = &output_shaders[i];
 
-        if ( output->size == 0 )
+        if (output->data.empty())
             continue;
 
-        fprintf( f_out, "const unsigned char %s[%d] = {\n\t", output->c_var_name, output->size );
+        const size_t size = output->data.size();
 
-        unsigned char *data = output->data;
+        fprintf(f_out,
+            "const unsigned char %s[%zu] = {\n\t",
+            output->c_var_name.c_str(),
+            size
+        );
 
-        for ( j = 0; j < output->size; ++j )
+        for ( j = 0; j < size; ++j ) 
         {
-            fprintf( f_out, "0x%.2X", data[j] );
+            fprintf(f_out, "0x%.2X", output->data[j]);
 
-            if ( j + 1 < output->size )
-            {
-			    if ( (j + 1) % line_length )
-				    fputs( ", ", f_out );
-			    else
-				    fputs( ",\n\t", f_out );
+            if (j + 1 < size) {
+                if ((j + 1) % line_length)
+                    fputs(", ", f_out);
+                else
+                    fputs(",\n\t", f_out);
             }
         }
 
-        fputs( "\n};\n", f_out ); 
-        free( output->data );
+        fputs("\n};\n", f_out);
+
+        ++written_count;
     }
 
     fclose( f_out );
 
-    printf( "written %i shaders to %s\n\n", i, out_file );
+    printf("written %u shaders to %s\n\n", written_count, out_file );
 }
 
 static void write_all_shaders_bindings_to_file( const char *out_file ) 
@@ -496,92 +701,92 @@ static void write_all_shaders_bindings_to_file( const char *out_file )
     {
         output = &output_shaders[i];
 
-        if ( output->size == 0 )
+        if ( output->data.empty() )
             continue;
 
-        if ( output->c_binding_name[0] == '\0' )
+        if ( output->c_binding_name.empty() )
             continue;
 
-        fprintf( f_out, "    %s = SHADER_MODULE( %s );\n", output->c_binding_name, output->c_var_name );
-        fprintf( f_out, "    vk_set_shader_name( %s, \"%s\" );\n", output->c_binding_name, output->c_var_name );\
+        fprintf( f_out, "    %s = SHADER_MODULE( %s );\n", output->c_binding_name.c_str(), output->c_var_name.c_str() );
+        fprintf( f_out, "    vk_set_shader_name( %s, \"%s\" );\n", output->c_binding_name.c_str(), output->c_var_name.c_str() );
 
-        bound_shaders_count++;
+        ++bound_shaders_count;
     }
 
-    fprintf( f_out, "}" );
+    fprintf( f_out, "}\n" );
     fclose( f_out );
 
-    printf( "written %i of %i bindings to %s\n", bound_shaders_count, bind_shaders_count, out_file );
-}
-
-static void set_glsl_spirv_compiler_env( std::string compiler_path ) 
-{
-    memset( &compiler, 0, sizeof(compiler_data_t) );
-
-    if ( compiler_path.empty() ) {
-        printf("Error: compiler path is empty\n");
-        return;
-    }
-
-    compiler.base_path = compiler_path; // use input argument as base path when no environment is found
-
-    size_t start = compiler_path.find('%');
-    size_t end = compiler_path.find('%', start + 1);
-
-    if ( start != std::string::npos && end != std::string::npos && start < end ) 
-    {
-        std::string var_name = compiler_path.substr(start + 1, end - start - 1);
-        const char* env_value = std::getenv(var_name.c_str());
-
-        if ( !env_value ) {
-            std::cerr << "Environment variable " << var_name << " is not set! \n";
-            return;
-        }
-
-        compiler.base_path = std::string(env_value) + compiler_path.substr(end + 1);
-    }   
+    printf( "written %u of %u bindings to %s\n", bound_shaders_count, bind_shaders_count, out_file );
 }
 
 int main( int argc, const char* argv[] )
 {
-    if (argc < 4) {
-        std::cerr << "Usage: <exe> <glsl_path> <validator_path> <out_data> <out_bindings>\n";
-        return -1;
+    if (argc < 5) {
+        fprintf(stderr, "Usage: %s <glsl_path> <validator_path> <out_data> <out_bindings>\n", argv[0] );
+        return 1;
     }
 
-	if ( strlen( argv[1] ) > sizeof( glsl_root_path ) ) {
-		printf( "glsl path name is too long %s\n", argv[1] );
-		return -1;
-	}
+    glsl_root_path = argv[1];
+    glsl_lang_validator = argv[2];
 
-    // perhaps some more sanity checks ..
+    out_data_path = argv[3];
+    out_bindings_path = argv[4];
 
-    glsl_root_path       = argv[1];
-    glsl_lang_validator  = argv[2];
-    out_data_path        = argv[3];
-    out_bindings_path    = argv[4];
+    if (!set_glsl_spirv_compiler_env(glsl_lang_validator))
+        return 1;
 
-    out_data_path = out_data_path.substr(1);
-    out_bindings_path = out_bindings_path.substr(1);
+    printf("glsl path: %s\n", glsl_root_path.string().c_str());
+    printf("glsl compiler: %s\n", compiler.base_path.c_str());
+    printf("out data: %s\n", out_data_path.string().c_str());
+    printf("out bindings: %s\n\n", out_bindings_path.string().c_str());
 
-    set_glsl_spirv_compiler_env( glsl_lang_validator);
+    // Verify compiler exists / is executable.
+    {
+        std::vector<std::string> args = {
+            compiler.base_path,
+            "--version"
+        };
 
-    std::cout << "glsl path:" << glsl_root_path << "\n";
-    std::cout << "glsl compiler:" << compiler.base_path << "\n";
-    std::cout << "out data:" << out_data_path << "\n";
-    std::cout << "out bindings:" << out_bindings_path << "\n";
+        if (run_process(args) != 0) {
+            fprintf(stderr,
+                "Could not execute GLSL compiler: %s\n",
+                compiler.base_path.c_str()
+            );
 
-    _mkdir("spirv");
-    remove(out_data_path.c_str());
-    remove(out_bindings_path.c_str());
+            return 1;
+        }
+    }
 
+    // Create output directories.
+    std::error_code ec;
+    fs::create_directories("spirv", ec);
+    if ( ec ) {
+        fprintf(stderr,"Could not create SPIR-V directory: %s\n", ec.message().c_str() );
+        return 1;
+    }
+
+    if ( !out_data_path.parent_path().empty() )
+        fs::create_directories( out_data_path.parent_path() );
+
+    if ( !out_bindings_path.parent_path().empty() )
+        fs::create_directories( out_bindings_path.parent_path() );
+
+    // Remove previous generated files.
+    fs::remove(out_data_path, ec);
+    fs::remove(out_bindings_path, ec);
+
+    // Compile shaders.
     compile_and_convert_shaders();
 
     printf("\nresult:\n");
-    write_all_shaders_bindings_to_file( out_bindings_path.c_str() );
-    write_all_shaders_to_file( out_data_path.c_str() );
+    write_all_shaders_bindings_to_file( out_bindings_path.string().c_str() );
+    write_all_shaders_to_file( out_data_path.string().c_str() );
 
-    printf("succeeded: %i of %i\n\n", task_count - failed_count, task_count );
+    const uint32_t failures = failed_count.load();
+    printf("succeeded: %u of %u\n\n", task_count - failures, task_count );
 
-    return 0;
+    if (task_limit_reached)
+        return 1;
+
+    return failures == 0 ? 0 : 1;
 }
