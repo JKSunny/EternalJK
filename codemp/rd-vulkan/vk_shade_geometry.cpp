@@ -1012,7 +1012,7 @@ void vk_update_descriptor( int tmu, VkDescriptorSet curDesSet )
 	vk.cmd->descriptor_set.current[tmu] = curDesSet;
 }
 
-void vk_update_descriptor_offset( int index, uint32_t offset )
+static void vk_update_descriptor_offset( int index, uint32_t offset )
 {
 	vk.cmd->descriptor_set.offset[index] = offset;
 }
@@ -1489,10 +1489,9 @@ static uint32_t vk_push_uniform_global( const vkUniformGlobal_t *uniform )
 
 	//vk_reset_descriptor( VK_DESC_UNIFORM );
 	//vk_update_descriptor( VK_DESC_UNIFORM, vk.cmd->uniform_descriptor );
-	//vk_update_descriptor_offset( VK_DESC_UNIFORM, 0 );
 	vk_update_descriptor_offset( VK_DESC_UNIFORM_GLOBAL_BINDING, offset );
 
-	return 0;
+	return offset;
 }
 
 VkDrawIndirectCommand *vk_reserve_draw_indirect( uint32_t count, uint32_t *offset )
@@ -2602,31 +2601,26 @@ void RB_AddDrawItemUniformBinding( DrawItem &item, const trRefEntity_t *refEntit
 		vk.cmd->descriptor_set.offset[VK_DESC_UNIFORM] = 0;
 	}
 
-	vk.cmd->descriptor_set.offset[VK_DESC_UNIFORM_CAMERA_BINDING] = vk.cmd->camera_ubo_offset;
-	vk.cmd->descriptor_set.offset[VK_DESC_UNIFORM_LIGHT_BINDING] = vk.cmd->light_ubo_offset;
-	vk.cmd->descriptor_set.offset[VK_DESC_UNIFORM_FOGS_BINDING] = vk.cmd->fogs_ubo_offset;
+	vk_update_descriptor_offset( VK_DESC_UNIFORM_CAMERA_BINDING, vk.cmd->camera_ubo_offset );
+	vk_update_descriptor_offset( VK_DESC_UNIFORM_LIGHT_BINDING, vk.cmd->light_ubo_offset );
+	vk_update_descriptor_offset( VK_DESC_UNIFORM_FOGS_BINDING, vk.cmd->fogs_ubo_offset );
 
-	if ( backEnd.currentEntity ) 
+	if ( backEnd.currentEntity )
 	{
-		if ( backEnd.currentEntity == &backEnd.entity2D ) 
+		if ( backEnd.currentEntity == &tr.worldEntity || backEnd.currentEntity == &backEnd.entity2D )
 		{
-			vk.cmd->descriptor_set.offset[VK_DESC_UNIFORM_ENTITY_BINDING] = vk.cmd->entity_ubo_offset[REFENTITYNUM_WORLD];
-			vk.cmd->descriptor_set.offset[VK_DESC_UNIFORM_BONES_BINDING] = 0;
+			vk_update_descriptor_offset( VK_DESC_UNIFORM_ENTITY_BINDING, vk.cmd->entity_ubo_offset[REFENTITYNUM_WORLD] );
+			vk_update_descriptor_offset( VK_DESC_UNIFORM_BONES_BINDING, 0 );
 		}
-		else if ( backEnd.currentEntity == &tr.worldEntity ) 
-		{
-			vk.cmd->descriptor_set.offset[VK_DESC_UNIFORM_ENTITY_BINDING] = vk.cmd->entity_ubo_offset[REFENTITYNUM_WORLD];
-			vk.cmd->descriptor_set.offset[VK_DESC_UNIFORM_BONES_BINDING] = 0;
-		}
-		else 
+		else
 		{
 			const int refEntityNum = backEnd.currentEntity - backEnd.refdef.entities;
 
-			vk.cmd->descriptor_set.offset[VK_DESC_UNIFORM_ENTITY_BINDING] = vk.cmd->entity_ubo_offset[refEntityNum];
-			vk.cmd->descriptor_set.offset[VK_DESC_UNIFORM_BONES_BINDING] = vk.cmd->bones_ubo_offset;
+			vk_update_descriptor_offset( VK_DESC_UNIFORM_ENTITY_BINDING, vk.cmd->entity_ubo_offset[refEntityNum] );
+			vk_update_descriptor_offset( VK_DESC_UNIFORM_BONES_BINDING, vk.cmd->bones_ubo_offset );
 		}
 	}
-		
+
 	{
 		// fill NULL descriptor gaps
 		if ( vk.cmd->descriptor_set.start != ~0U )
