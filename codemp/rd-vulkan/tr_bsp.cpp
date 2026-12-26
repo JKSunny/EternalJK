@@ -1052,8 +1052,11 @@ static void ParseFace( const dsurface_t *ds, const drawVert_t *verts, msurface_t
 	}
 
 	numPoints = LittleLong( ds->numVerts );
+	if ( numPoints < 0 ) {
+		ri.Error( ERR_DROP, "%s: bad numPoints", __func__ );
+	}
 	if (numPoints > MAX_FACE_POINTS) {
-		vk_debug("WARNING: MAX_FACE_POINTS exceeded: %i\n", numPoints);
+		ri.Printf( PRINT_WARNING, "WARNING: MAX_FACE_POINTS exceeded: %i\n", numPoints);
 		numPoints = MAX_FACE_POINTS;
 		surf->shader = tr.defaultShader;
 	}
@@ -1139,7 +1142,9 @@ static void ParseFace( const dsurface_t *ds, const drawVert_t *verts, msurface_t
 		cv->plane.normal[i] = R_ClampDenorm( cv->plane.normal[i] );
 	}
 
-	cv->plane.dist = DotProduct( cv->points[0], cv->plane.normal );
+	if ( numPoints > 0 ) {
+		cv->plane.dist = DotProduct( cv->points[0], cv->plane.normal );
+	}
 	SetPlaneSignbits( &cv->plane );
 	cv->plane.type = PlaneTypeForNormal( cv->plane.normal );
 	surf->cullinfo.plane = cv->plane;
@@ -1827,7 +1832,7 @@ static int R_StitchPatches( int grid1num, int grid2num, world_t &worldData ) {
 					if (m) row = grid2->height-1;
 					else row = 0;
 					grid2 = R_GridInsertColumn( grid2, l+1, row,
-										grid1->verts[k - 1 + offset1].xyz, grid1->widthLodError[k+1]);
+										grid1->verts[k - 1 + offset1].xyz, grid1->widthLodError[k-1]);
 					grid2->lodStitched = qfalse;
 					worldData.surfaces[grid2num].data = (surfaceType_t *) grid2;
 					return qtrue;
@@ -1873,7 +1878,7 @@ static int R_StitchPatches( int grid1num, int grid2num, world_t &worldData ) {
 					if (m) column = grid2->width-1;
 					else column = 0;
 					grid2 = R_GridInsertRow( grid2, l+1, column,
-										grid1->verts[k - 1 + offset1].xyz, grid1->widthLodError[k+1]);
+										grid1->verts[k - 1 + offset1].xyz, grid1->widthLodError[k-1]);
 					if (!grid2)
 						break;
 					grid2->lodStitched = qfalse;
@@ -1930,7 +1935,7 @@ static int R_StitchPatches( int grid1num, int grid2num, world_t &worldData ) {
 					if (m) row = grid2->height-1;
 					else row = 0;
 					grid2 = R_GridInsertColumn( grid2, l+1, row,
-										grid1->verts[grid1->width * (k - 1) + offset1].xyz, grid1->heightLodError[k+1]);
+										grid1->verts[grid1->width * (k - 1) + offset1].xyz, grid1->heightLodError[k-1]);
 					grid2->lodStitched = qfalse;
 					worldData.surfaces[grid2num].data = (surfaceType_t *) grid2;
 					return qtrue;
@@ -1976,7 +1981,7 @@ static int R_StitchPatches( int grid1num, int grid2num, world_t &worldData ) {
 					if (m) column = grid2->width-1;
 					else column = 0;
 					grid2 = R_GridInsertRow( grid2, l+1, column,
-										grid1->verts[grid1->width * (k - 1) + offset1].xyz, grid1->heightLodError[k+1]);
+										grid1->verts[grid1->width * (k - 1) + offset1].xyz, grid1->heightLodError[k-1]);
 					grid2->lodStitched = qfalse;
 					worldData.surfaces[grid2num].data = (surfaceType_t *) grid2;
 					return qtrue;
@@ -2194,6 +2199,9 @@ static	void R_LoadSubmodels( const lump_t *l, world_t &worldData, int index ) {
 	if (l->filelen % sizeof(*in))
 		Com_Error (ERR_DROP, "LoadMap: funny lump size in %s",worldData.name);
 	count = l->filelen / sizeof(*in);
+	if ( count < 1 ) {
+		ri.Error( ERR_DROP, "%s(): map %s has no submodels", __func__, s_worldData.name );
+	}
 
 	worldData.bmodels = out = (bmodel_t *)Hunk_Alloc( count * sizeof(*out), h_low );
 
@@ -2265,6 +2273,10 @@ static void R_LoadNodesAndLeafs ( const lump_t *nodeLump, const lump_t *leafLump
 	}
 	numNodes = nodeLump->filelen / sizeof(dnode_t);
 	numLeafs = leafLump->filelen / sizeof(dleaf_t);
+
+	if ( numNodes + numLeafs <= 0 ) {
+		ri.Error( ERR_DROP, "%s(): map %s has no nodes or leafs", __func__, s_worldData.name );
+	}
 
 	out = (struct mnode_s *)Hunk_Alloc ( (numNodes + numLeafs) * sizeof(*out), h_low);
 
@@ -2345,6 +2357,7 @@ static	void R_LoadShaders( const lump_t *l, world_t &worldData ) {
 	memcpy( out, in, count*sizeof(*out) );
 
 	for ( i=0 ; i<count ; i++ ) {
+		out[i].shader[sizeof(out[i].shader) - 1] = '\0';
 		out[i].surfaceFlags = LittleLong( out[i].surfaceFlags );
 		out[i].contentFlags = LittleLong( out[i].contentFlags );
 	}
@@ -2523,8 +2536,11 @@ static	void R_LoadFogs( const lump_t *l, const lump_t *brushesLump, lump_t *side
 		}
 
 		// get information from the shader for fog parameters
-		shader = R_FindShader( fogs->shader, lightmaps, stylesDefault, qtrue );
-
+		{
+			char shaderName[MAX_QPATH];
+			Q_strncpyz( shaderName, fogs->shader, sizeof( shaderName ) );
+			shader = R_FindShader( shaderName, lightmaps, stylesDefault, qtrue );
+		}
 
 
 		if (r_mapGreyScale->value > 0) {
@@ -2580,17 +2596,39 @@ static void R_LoadLightGrid( const lump_t *l, world_t &worldData ) {
 
 	w = &worldData;
 
-	w->lightGridInverseSize[0] = 1.0 / w->lightGridSize[0];
-	w->lightGridInverseSize[1] = 1.0 / w->lightGridSize[1];
-	w->lightGridInverseSize[2] = 1.0 / w->lightGridSize[2];
+	if ( !l->filelen /*|| !w->bmodels*/ ) {
+		w->lightGridData = NULL;
+		return;
+	}
+
+	for ( i = 0 ; i < 3 ; i++ ) {
+		if ( !( w->lightGridSize[i] > 0.0f ) ) {
+			ri.Printf( PRINT_WARNING, "WARNING: bad light grid size\n" );
+			w->lightGridData = NULL;
+			return;
+		}
+		w->lightGridInverseSize[i] = 1.0f / w->lightGridSize[i];
+	}
 
 	wMins = w->bmodels[0].bounds[0];
 	wMaxs = w->bmodels[0].bounds[1];
 
 	for ( i = 0 ; i < 3 ; i++ ) {
+		float bound;
 		w->lightGridOrigin[i] = w->lightGridSize[i] * ceil( wMins[i] / w->lightGridSize[i] );
 		maxs[i] = w->lightGridSize[i] * floor( wMaxs[i] / w->lightGridSize[i] );
-		w->lightGridBounds[i] = (maxs[i] - w->lightGridOrigin[i])/w->lightGridSize[i] + 1;
+		if ( !( maxs[i] >= w->lightGridOrigin[i] ) ) {
+			ri.Printf( PRINT_WARNING, "WARNING: bad light grid bounds\n" );
+			w->lightGridData = NULL;
+			return;
+		}
+		bound = (maxs[i] - w->lightGridOrigin[i]) / w->lightGridSize[i] + 1.0f;
+		if ( !( (double)bound >= 1.0 && (double)bound <= (double)INT_MAX ) ) {
+			ri.Printf( PRINT_WARNING, "WARNING: bad light grid bounds\n" );
+			w->lightGridData = NULL;
+			return;
+		}
+		w->lightGridBounds[i] = (int)bound;
 	}
 
 	int numGridDataElements = l->filelen / sizeof(*w->lightGridData);
@@ -2702,7 +2740,7 @@ static void R_LoadEntities( const lump_t *l, world_t &worldData ) {
 			}
 			*vs++ = 0;
 			if (r_vertexLight->integer) {
-				R_RemapShader(value, s, "0");
+				R_RemapShader(value, vs, "0");
 			}
 			continue;
 		}
@@ -2715,7 +2753,7 @@ static void R_LoadEntities( const lump_t *l, world_t &worldData ) {
 				break;
 			}
 			*vs++ = 0;
-			R_RemapShader(value, s, "0");
+			R_RemapShader(value, vs, "0");
 			continue;
 		}
 		if (!Q_stricmp(keyname, "distanceCull")) {
