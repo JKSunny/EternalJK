@@ -169,6 +169,7 @@ jobs:
           if-no-files-found: error
 
   macos:
+    if: false # disable
     name: macOS ${{ matrix.arch }} ${{ matrix.build_type }} (${{ matrix.portable}})
     runs-on: macos-15-intel
     strategy:
@@ -237,6 +238,7 @@ jobs:
           if-no-files-found: error
 
   macos-arm64:
+    if: false # disable
     name: macOS ${{ matrix.arch }} ${{ matrix.build_type }} (${{ matrix.portable}})
     runs-on: macos-15
     strategy:
@@ -306,7 +308,8 @@ jobs:
 
   create-latest:
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'
-    needs: [msvc, ubuntu, macos, macos-arm64]
+    #needs: [msvc, ubuntu, macos, macos-arm64]
+    needs: [msvc, ubuntu]
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
@@ -322,8 +325,9 @@ jobs:
           7z a -r EternalJK-windows-x86_64.zip                ./EternalJK-windows-x86_64-Release-Non-Portable/*
           mv ./EternalJK-linux-x86-Release-Non-Portable/*     ./EternalJK-linux-x86.tar.gz
           mv ./EternalJK-linux-x86_64-Release-Non-Portable/*  ./EternalJK-linux-x86_64.tar.gz
-          mv ./EternalJK-macos-x86_64-Release-Non-Portable/*  ./EternalJK-macos-x86_64.tar.gz
-          mv ./EternalJK-macos-arm64-Release-Non-Portable/*   ./EternalJK-macos-arm64.tar.gz
+
+# mv ./EternalJK-macos-x86_64-Release-Non-Portable/*  ./EternalJK-macos-x86_64.tar.gz
+# mv ./EternalJK-macos-arm64-Release-Non-Portable/*   ./EternalJK-macos-arm64.tar.gz
 
       - name: Create latest build
         uses: crowbarmaster/GH-Automatic-Releases@latest
@@ -342,7 +346,8 @@ jobs:
       (github.ref == 'refs/heads/beta' ||
        github.ref == 'refs/heads/pbr' ||
        github.ref == 'refs/heads/pbr-inspector')
-    needs: [msvc, ubuntu, macos, macos-arm64]
+    needs: [msvc, ubuntu]
+    # needs: [msvc, ubuntu, macos, macos-arm64]
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
@@ -358,8 +363,9 @@ jobs:
           7z a -r EternalJK-windows-x86_64.zip                ./EternalJK-windows-x86_64-Release-Non-Portable/*
           mv ./EternalJK-linux-x86-Release-Non-Portable/*     ./EternalJK-linux-x86.tar.gz
           mv ./EternalJK-linux-x86_64-Release-Non-Portable/*  ./EternalJK-linux-x86_64.tar.gz
-          mv ./EternalJK-macos-x86_64-Release-Non-Portable/*  ./EternalJK-macos-x86_64.tar.gz
-          mv ./EternalJK-macos-arm64-Release-Non-Portable/*   ./EternalJK-macos-arm64.tar.gz
+
+    # mv ./EternalJK-macos-x86_64-Release-Non-Portable/*  ./EternalJK-macos-x86_64.tar.gz
+    # mv ./EternalJK-macos-arm64-Release-Non-Portable/*   ./EternalJK-macos-arm64.tar.gz
 
       - name: Set release info
         id: release
@@ -393,7 +399,8 @@ jobs:
 
   create-release:
     if: github.event_name == 'release'
-    needs: [msvc, ubuntu, macos]
+    # needs: [msvc, ubuntu, macos]
+    needs: [msvc, ubuntu]
     runs-on: ubuntu-22.04
 
     strategy:
@@ -415,13 +422,13 @@ jobs:
             artifact_name: EternalJK-linux-x86_64.tar.gz
             zip: false
 
-          - artifact_dir: EternalJK-macos-x86_64-Release-Non-Portable
-            artifact_name: EternalJK-macos-x86_64.tar.gz
-            zip: false
+          # - artifact_dir: EternalJK-macos-x86_64-Release-Non-Portable
+          #   artifact_name: EternalJK-macos-x86_64.tar.gz
+          #   zip: false
 
-          - artifact_dir: EternalJK-macos-arm64-Release-Non-Portable
-            artifact_name: EternalJK-macos-arm64.tar.gz
-            zip: false
+          # - artifact_dir: EternalJK-macos-arm64-Release-Non-Portable
+          #   artifact_name: EternalJK-macos-arm64.tar.gz
+          #   zip: false
 
     steps:
       - uses: actions/checkout@v4
