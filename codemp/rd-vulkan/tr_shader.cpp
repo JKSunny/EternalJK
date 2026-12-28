@@ -1324,6 +1324,8 @@ static qboolean ParseStage(shaderStage_t *stage, const char **text)
 #ifdef USE_VK_PBR 
 		else if ( (!Q_stricmp(token, "normalMap") || !Q_stricmp(token, "normalHeightMap")) )
 		{
+			const uint32_t normalMapType = !Q_stricmp(token, "normalHeightMap") ? PHYS_NORMALHEIGHT : PHYS_NORMAL;
+
 			token = COM_ParseExt(text, qfalse);
 			if ( !token[0] )
 			{
@@ -1331,7 +1333,7 @@ static qboolean ParseStage(shaderStage_t *stage, const char **text)
 				return qfalse;
 			}
 
-			stage->normalMapType = !Q_stricmp(token, "normalHeightMap") ? PHYS_NORMALHEIGHT : PHYS_NORMAL;
+			stage->normalMapType = normalMapType;
 
 			Q_strncpyz( bufferNormalTextureName, token, sizeof(bufferNormalTextureName) );
 
@@ -4104,7 +4106,10 @@ static int CollapseMultitexture( unsigned int st0bits, shaderStage_t *st0, shade
 	{
 		st0->vk_pbr_flags = st1->vk_pbr_flags;
 		st0->normalMap = st1->normalMap;
+		st0->normalMapType = st1->normalMapType;
 		st0->physicalMap = st1->physicalMap;
+		st0->physicalMapType = st1->physicalMapType;
+		st0->parallaxBias = st1->parallaxBias;
 		VectorCopy4( st1->specularScale, st0->specularScale );
 		VectorCopy4( st1->normalScale, st0->normalScale );
 	}
@@ -5122,6 +5127,7 @@ shader_t *FinishShader( void )
 							pStage->normalMapType = textureMapTypes[j].type;
 
 							if ( vk_create_normal_texture( pStage, imageName, flags ) ) {
+								VectorSet4( pStage->normalScale, r_baseNormalX->value, r_baseNormalY->value, 1.0f, r_baseParallax->value );
 								break;
 							}
 						}

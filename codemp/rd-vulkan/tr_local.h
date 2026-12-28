@@ -2325,6 +2325,7 @@ extern cvar_t	*r_nomip;				// apply picmip only on worldspawn textures
 #ifdef USE_VK_PBR
 extern cvar_t	*r_normalMapping;
 extern cvar_t	*r_specularMapping;
+extern cvar_t	*r_parallaxMapping;
 extern cvar_t	*r_baseNormalX;
 extern cvar_t	*r_baseNormalY;
 extern cvar_t	*r_baseParallax;

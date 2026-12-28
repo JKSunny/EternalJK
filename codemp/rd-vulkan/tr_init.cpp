@@ -224,6 +224,7 @@ cvar_t	*r_nomip;
 #ifdef USE_VK_PBR
 cvar_t  *r_normalMapping;
 cvar_t  *r_specularMapping;
+cvar_t  *r_parallaxMapping;
 cvar_t  *r_baseNormalX;
 cvar_t  *r_baseNormalY;
 cvar_t  *r_baseParallax;
@@ -1005,6 +1006,7 @@ void R_Register( void )
 #ifdef USE_VK_PBR
 	r_normalMapping						= ri.Cvar_Get("r_normalMapping",					"1",						CVAR_ARCHIVE | CVAR_LATCH, "Disable/enable normal mapping" );
 	r_specularMapping					= ri.Cvar_Get("r_specularMapping",					"1",						CVAR_ARCHIVE | CVAR_LATCH, "Disable/enable specular mapping" );	
+	r_parallaxMapping					= ri.Cvar_Get( "r_parallaxMapping",					"0",						CVAR_ARCHIVE | CVAR_LATCH, "Parallax mapping:\n 0: off\n 1: on\n 2: optimized (adaptive search, reduced precision)" );
 	r_baseNormalX						= ri.Cvar_Get("r_baseNormalX",						"1.0",						CVAR_ARCHIVE | CVAR_LATCH, "" );
 	r_baseNormalY						= ri.Cvar_Get("r_baseNormalY",						"1.0",						CVAR_ARCHIVE | CVAR_LATCH, "" );
 	r_baseParallax						= ri.Cvar_Get("r_baseParallax",						"0.05",						CVAR_ARCHIVE | CVAR_LATCH, "" );	

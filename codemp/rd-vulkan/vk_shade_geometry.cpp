@@ -3008,6 +3008,7 @@ void RB_StageIteratorGeneric( void )
 
 		VectorCopy4( pStage->normalScale, uniform_global.normalScale );
 		VectorCopy4( pStage->specularScale, uniform_global.specularScale );
+		uniform_global.parallaxBias = pStage->parallaxBias;
 
 		// removed glow handling statement, this results in unnecessary glow pass binds?
 		{

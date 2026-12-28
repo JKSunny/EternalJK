@@ -1750,8 +1750,12 @@ qboolean vk_create_normal_texture( shaderStage_t *stage, const char *name, imgFl
 
 	stage->vk_pbr_flags |= PBR_HAS_NORMALMAP;
 
-	VectorSet4( stage->normalScale, r_baseNormalX->value, r_baseNormalY->value, 1.0f, r_baseParallax->value );
-	
+	// the normalMap/normalHeightMap keyword set normalScale (x, y, 1, r_baseParallax) and normalScale/parallaxDepth
+	// may have changed it since, as in rend2; a discovered map gets the defaults from its caller
+	//VectorSet4( stage->normalScale, r_baseNormalX->value, r_baseNormalY->value, 1.0f, r_baseParallax->value );
+	if ( stage->normalMapType == PHYS_NORMALHEIGHT && r_parallaxMapping->integer )
+		stage->vk_pbr_flags |= PBR_HAS_PARALLAX;
+
 	return qtrue;
 }
 

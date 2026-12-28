@@ -116,7 +116,7 @@ layout (constant_id = 9) const float identity_color = 1.0;
 #include "common/color.glsl"
 
 #if defined(PER_PIXEL_LIGHTING)
-	layout (constant_id = 10) const int normal_texture_set = 0;
+	layout (constant_id = 10) const int normal_texture_set = 0; // -1: off, 0: normal map, 1: parallax default, 2: parallax, reduced precision
 	layout (constant_id = 11) const int physical_texture_set = 0;
 	layout (constant_id = 12) const int env_texture_set = 0;
 	layout (constant_id = 13) const int deluxe_mapping = -1; // -1: deluxemapping off, 0: on, 1: on + bound
@@ -150,16 +150,22 @@ void main() {
 	vec3 viewDir, lightColor, ambientColor;
 	vec3 L, N, E;
 
-	CalcBaseColors(color0, color1, color2, diffuse0, diffuse1, diffuse2, base);
+	vec2 texCoord0 = frag_tex_coord0;
+#if defined(PER_PIXEL_LIGHTING)
+	if ( normal_texture_set > 0 )
+		texCoord0 += GetParallaxOffset( texCoord0 );
+#endif
+
+	CalcBaseColors(texCoord0, color0, color1, color2, diffuse0, diffuse1, diffuse2, base);
 
 #ifdef USE_ATEST
 	if (alpha_to_coverage != 0) {
 		if (alpha_test_func == 1) {
 			base.a =  base.a > 0.0 ? 1.0 : 0.0;
 		} else if (alpha_test_func == 2) {
-			base.a = CorrectAlpha(alpha_test_value, 1.0 - base.a, frag_tex_coord0);
+			base.a = CorrectAlpha(alpha_test_value, 1.0 - base.a, texCoord0);
 		} else if (alpha_test_func == 3) {
-			base.a = CorrectAlpha(alpha_test_value, base.a, frag_tex_coord0);
+			base.a = CorrectAlpha(alpha_test_value, base.a, texCoord0);
 		}
 	} else
 	// specialization: alpha-test function
@@ -229,7 +235,7 @@ void main() {
 			attenuation = 1.0;
 		#endif
 
-		N = CalcNormal( var_Normal.xyz, var_Tangent, frag_tex_coord0 );	
+		N = CalcNormal( var_Normal.xyz, var_Tangent, texCoord0 );	
 
 		#if defined(USE_LIGHTMAP) || defined(USE_LIGHT_VERTEX)
 			ambientColor = lightColor;
@@ -247,7 +253,7 @@ void main() {
 		// metallic roughness workflow
 		if ( physical_texture_set < 0 )
 		{
-			vec4 ORMS = texture( physical_texture, frag_tex_coord0 );
+			vec4 ORMS = texture( physical_texture, texCoord0 );
 			ORMS.xyzw *= u_global.specularScale.zwxy;
 			specular.rgb = mix( vec3( 0.08 ) * ORMS.w, diffuse.rgb, ORMS.z );
 			diffuse.rgb *= vec3( 1.0 - ORMS.z );
@@ -259,7 +265,7 @@ void main() {
 		// specular gloss workflow
 		else 
 		{
-			specular = texture( physical_texture, frag_tex_coord0 );
+			specular = texture( physical_texture, texCoord0 );
 			specular.rgb *= u_global.specularScale.xyz;
 			roughness = mix( 1.0, 0.01, specular.a * ( 1.0 - u_global.specularScale.w ) );
 		}
