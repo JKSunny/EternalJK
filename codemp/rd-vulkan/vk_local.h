@@ -145,6 +145,7 @@ typedef unsigned int uvec4_t[4];
 #define PBR_HAS_PHYSICALMAP				( 2 )
 #define PBR_HAS_SPECULARMAP				( 4 )
 #define PBR_HAS_DELUXEMAP				( 8 )
+#define PBR_HAS_PARALLAX				( 16 )
 
 #define PHYS_NONE						( 1 )
 #define PHYS_RMO						( 2 )
