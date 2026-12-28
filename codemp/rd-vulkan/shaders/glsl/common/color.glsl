@@ -23,12 +23,12 @@
 
 #if defined(SHADER_FRAG)
     #if defined(SHADER_BASE_COLOR)
-        void CalcBaseColors( out vec4 color0, out vec4 color1, out vec4 color2, 
+        void CalcBaseColors( in vec2 texCoord0, out vec4 color0, out vec4 color1, out vec4 color2, 
                              out vec3 diffuse0, out vec3 diffuse1, out vec3 diffuse2, out vec4 base )
         {
             vec4 texel0, texel1, texel2;
 
-            texel0 = texture(texture0, frag_tex_coord0);
+            texel0 = texture(texture0, texCoord0); // frag_tex_coord0
             diffuse0 = texel0.rgb;
 
 			#if defined(USE_TX1)

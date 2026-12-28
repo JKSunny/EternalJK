@@ -1194,6 +1194,8 @@ VkPipeline vk_create_pipeline( const Vk_Pipeline_Def *def, renderPass_t renderPa
 
 	    if ( ( def->vk_pbr_flags & PBR_HAS_NORMALMAP ) == 0 )
             frag_spec_data.normal_texture_set = -1;
+        else if ( def->vk_pbr_flags & PBR_HAS_PARALLAX )
+            frag_spec_data.normal_texture_set = r_parallaxMapping->integer;
 
 	    if ( ( def->vk_pbr_flags & PBR_HAS_SPECULARMAP ) == 0 )
             frag_spec_data.physical_texture_set = -1;
