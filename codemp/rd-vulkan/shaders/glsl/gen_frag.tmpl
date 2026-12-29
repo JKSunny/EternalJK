@@ -320,7 +320,7 @@ void main() {
 		#endif
 
 		if ( env_texture_set > -1 )
-			out_color.rgb += CalcIBLContribution( roughness, N, E, NE, specular.rgb * AO );
+			out_color.rgb += CalcIBLContribution( roughness, N, E, viewDir, NE, specular.rgb * AO );
 
 		out_color.a = diffuse.a;
 	#else
