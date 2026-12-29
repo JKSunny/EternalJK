@@ -3032,11 +3032,20 @@ void RB_StageIteratorGeneric( void )
 				uniform_global.specularScale[1] = 0.5f;
 			}
 
-			if ( !has_cubemap || backEnd.viewParms.targetCube != nullptr )
-				vk_update_descriptor( VK_DESC_PBR_CUBEMAP, tr.emptyCubemap->descriptor_set );
-			else 	
-				vk_update_descriptor( VK_DESC_PBR_CUBEMAP, tr.cubemaps[tess.cubemapIndex-1].prefiltered_image->descriptor_set );
-		
+			if ( !has_cubemap || backEnd.viewParms.targetCube != nullptr ) {
+				vk_update_descriptor(VK_DESC_PBR_CUBEMAP, tr.emptyCubemap->descriptor_set);
+			}
+			else {
+				cubemap_t *cubemap = &tr.cubemaps[tess.cubemapIndex - 1];
+
+				vk_update_descriptor(VK_DESC_PBR_CUBEMAP, cubemap->prefiltered_image->descriptor_set);
+
+				VectorSubtract(cubemap->origin, backEnd.viewParms.ori.origin, uniform_global.cubemapInfo);
+				uniform_global.cubemapInfo[3] = 1.0f;
+
+				VectorScale4(uniform_global.cubemapInfo, 1.0f / cubemap->parallaxRadius, uniform_global.cubemapInfo);
+			}
+
 			if ( def.vk_light_flags & LIGHTDEF_USE_LIGHTMAP && def.vk_pbr_flags & PBR_HAS_DELUXEMAP )
 				vk_update_descriptor(  VK_DESC_PBR_DELUXE, pStage->bundle[1].deluxeMap->descriptor_set );
 			else

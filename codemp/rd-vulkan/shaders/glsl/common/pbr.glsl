@@ -67,13 +67,17 @@
 		return D * F * V;
 	}
 
-	vec3 CalcIBLContribution( in float roughness, in vec3 N, in vec3 E,
+	vec3 CalcIBLContribution( in float roughness, in vec3 N, in vec3 E, in vec3 viewDir,
 		in float NE, in vec3 specular )
 	{
 		vec3 R = reflect(-E, N);
 		R.y *= -1.0f;
 	
-		vec3 cubeLightColor = textureLod(env_texture, R, roughness * 6).rgb * 1.0;
+
+		// parallax corrected cubemap (cheaper trick)
+		// from http://seblagarde.wordpress.com/2012/09/29/image-based-lighting-approaches-and-parallax-corrected-cubemap/
+		vec3 parallax = u_global.cubemapInfo.xyz + u_global.cubemapInfo.w * viewDir;
+		vec3 cubeLightColor = textureLod(env_texture, R - parallax, roughness * 6).rgb * 1.0;
 		vec2 EnvBRDF = texture(brdflut_texture, vec2(NE, 1.0 - roughness)).rg;
 
 		return cubeLightColor * (specular.rgb * EnvBRDF.x + EnvBRDF.y);
