@@ -249,6 +249,7 @@ STRUCT (
         PAD2                ( pad0 )
 		VEC4				( specularScale )
 		VEC4				( normalScale )
+        VEC4                ( cubemapInfo )
     , vkUniformGlobal_t )
 
     #undef TCMOD_T
